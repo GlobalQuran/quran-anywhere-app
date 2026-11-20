@@ -82,18 +82,26 @@
         url.searchParams.set("state", st); url.searchParams.set("reason", "save");
         if (provider) url.searchParams.set("provider", provider);
         if (LOGIN.indexOf("localhost") > 0 || LOGIN.indexOf("127.0.0.1") > 0) console.log("[gq] login url: " + url.toString());   // only when testing against a local login service
-        return new Promise(function (ok, no) {
-          var handles = [];
-          var done = function (fn, v) { handles.forEach(function (x) { try { x.remove(); } catch (e) {} }); try { Browser.close(); } catch (e) {} fn(v); };
-          Promise.resolve(App.addListener("appUrlOpen", function (e) {
-            if (String(e.url).indexOf(RETURN) !== 0) return;
-            var q = new URL(e.url).searchParams;
-            if (q.get("state") !== st || !q.get("code")) return done(no, new Error("sign-in was not completed"));
-            done(ok, q.get("code"));
-          })).then(function (x) { handles.push(x); });
-          Promise.resolve(Browser.addListener("browserFinished", function () { setTimeout(function () { done(no, new Error("cancelled")); }, 1200); })).then(function (x) { handles.push(x); });
-          Browser.open({ url: url.toString() });
-        }).then(function (code) {
+        // iPhone and iPad: the system's authentication session (shares Safari's logins, returns to the app without the "Open?" question)
+        var getCode = platform === "ios" && cap.Plugins.GqStore && cap.Plugins.GqStore.webSignIn
+          ? cap.Plugins.GqStore.webSignIn({ url: url.toString(), scheme: RETURN.split(":")[0] }).then(function (r) {
+              var q = new URL(r.url).searchParams;
+              if (q.get("state") !== st || !q.get("code")) throw new Error("sign-in was not completed");
+              return q.get("code");
+            })
+          : new Promise(function (ok, no) {
+              var handles = [];
+              var done = function (fn, v) { handles.forEach(function (x) { try { x.remove(); } catch (e) {} }); try { Browser.close(); } catch (e) {} fn(v); };
+              Promise.resolve(App.addListener("appUrlOpen", function (e) {
+                if (String(e.url).indexOf(RETURN) !== 0) return;
+                var q = new URL(e.url).searchParams;
+                if (q.get("state") !== st || !q.get("code")) return done(no, new Error("sign-in was not completed"));
+                done(ok, q.get("code"));
+              })).then(function (x) { handles.push(x); });
+              Promise.resolve(Browser.addListener("browserFinished", function () { setTimeout(function () { done(no, new Error("cancelled")); }, 1200); })).then(function (x) { handles.push(x); });
+              Browser.open({ url: url.toString() });
+            });
+        return getCode.then(function (code) {
           return post("/api/gq/app/token", { code: code, verifier: verifier, device: platform }).then(function (r) {
             if (!r.ok) throw new Error("token " + r.status);
             return r.json();
