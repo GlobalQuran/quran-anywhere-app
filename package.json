@@ -1,0 +1,27 @@
+{
+  "name": "quran-anywhere-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Global Quran: the reader in its own app for iPhone, iPad, Android, Windows, Mac and Linux. Wraps the web reader (../quran-anywhere); no reader code is copied by hand.",
+  "scripts": {
+    "web": "node scripts/sync-web.mjs",
+    "icons": "python3 scripts/make-icons.py",
+    "cap:sync": "npm run web && npx cap sync",
+    "ios": "npm run cap:sync && npx cap open ios",
+    "android": "npm run cap:sync && npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/ios": "^8.6.2",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "gq-store": "file:plugins/gq-store"
+  }
+}

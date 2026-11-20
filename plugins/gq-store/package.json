@@ -1,0 +1,10 @@
+{
+  "name": "gq-store",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Global Quran: keeps saved files out of the iCloud backup and reports free disk space (iOS).",
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=8.0.0" }
+}

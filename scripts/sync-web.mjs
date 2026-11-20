@@ -1,0 +1,33 @@
+/* Copies the web reader (../quran-anywhere) into www/ for Capacitor and Electron, and adds the app layer (native/native.js).
+   The reader is never edited here: everything the apps need on top is in native/. www/ is generated, never committed. */
+import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "..");
+const src = process.env.READER_DIR ? resolve(process.env.READER_DIR) : resolve(root, "../quran-anywhere");
+const out = join(root, "www");
+
+if (!existsSync(join(src, "index.html"))) { console.error("Reader not found at " + src); process.exit(1); }
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+// only what the page needs (no rules, docs, graph, embed demo, site-only pages)
+const files = ["index.html", "app.css", "app.js", "offline.js", "sw.js", "gq-api.js", "analytics.js", "site.js", "site.css", "login.js", "login.css", "site.webmanifest", "favicon.ico", "privacy.html"];
+const dirs = ["data", "fonts", "img"];
+for (const f of files) if (existsSync(join(src, f))) cpSync(join(src, f), join(out, f));
+for (const d of dirs) cpSync(join(src, d), join(out, d), { recursive: true });
+
+// the app layer: loaded first, so it can set the reader's switches before the reader reads them
+cpSync(join(root, "native"), join(out, "native"), { recursive: true });
+let html = readFileSync(join(out, "index.html"), "utf8");
+const tag = '<script src="native/native.js"></script>\n';
+if (!html.includes("native/native.js")) html = html.replace(/<script>\s*\/\* Links like/, tag + "<script>\n/* Links like");
+if (!html.includes("native/native.js")) { console.error("Could not place native.js in index.html"); process.exit(1); }
+// the reader's own scripts wait until native.js has set the platform up (it loads them in the same order)
+const held = ["gq-api.js", "analytics.js", "offline.js", "app.js", "site.js", "login.js"];
+for (const f of held) html = html.replace(new RegExp('<script src="(' + f.replace(".", "\\.") + '[^"]*)"[^>]*></script>'), '<script type="text/gq-defer" src="$1"></script>');
+if ((html.match(/text\/gq-defer/g) || []).length !== held.length) { console.error("Not every reader script could be held back"); process.exit(1); }
+writeFileSync(join(out, "index.html"), html);
+console.log("www/ ready from " + src);

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Global Quran</string>
+    <string name="title_activity_main">Global Quran</string>
+    <string name="package_name">com.globalquran.app</string>
+    <string name="custom_url_scheme">com.globalquran.app</string>
+</resources>

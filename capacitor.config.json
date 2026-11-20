@@ -1,0 +1,12 @@
+{
+  "appId": "com.globalquran.app",
+  "appName": "Global Quran",
+  "webDir": "www",
+  "backgroundColor": "#1a2224",
+  "ios": { "contentInset": "always", "backgroundColor": "#1a2224" },
+  "android": { "backgroundColor": "#1a2224" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 0, "backgroundColor": "#1a2224" },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#1a2224" }
+  }
+}
