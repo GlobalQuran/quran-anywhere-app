@@ -8,9 +8,16 @@
     "icons": "python3 scripts/make-icons.py",
     "cap:sync": "npm run web && npx cap sync",
     "ios": "npm run cap:sync && npx cap open ios",
-    "android": "npm run cap:sync && npx cap open android"
+    "android": "npm run cap:sync && npx cap open android",
+    "desktop": "npm run web && electron .",
+    "dist:mac": "npm run web && electron-builder --mac dmg --universal",
+    "dist:win": "npm run web && electron-builder --win nsis --x64 --arm64",
+    "dist:linux": "npm run web && electron-builder --linux AppImage --x64 --arm64",
+    "dist:store-win": "npm run web && electron-builder --win appx --x64 --arm64"
   },
-  "dependencies": {
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/browser": "^8.0.5",
@@ -23,5 +30,47 @@
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
     "gq-store": "file:plugins/gq-store"
-  }
+  },
+  "main": "electron/main.js",
+  "build": {
+    "appId": "com.globalquran.app",
+    "productName": "Global Quran",
+    "directories": {
+      "output": "dist",
+      "buildResources": "electron/build"
+    },
+    "files": [
+      "electron/main.js",
+      "electron/preload.js",
+      "www/**/*",
+      "package.json"
+    ],
+    "icon": "electron/build/icon.png",
+    "mac": {
+      "category": "public.app-category.reference",
+      "target": [
+        "dmg"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "appx"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education"
+    },
+    "appx": {
+      "identityName": "GlobalQuran.App",
+      "publisher": "CN=PLACEHOLDER",
+      "publisherDisplayName": "Global Quran"
+    }
+  },
+  "author": "Global Quran",
+  "homepage": "https://globalquran.com"
 }
