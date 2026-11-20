@@ -24,5 +24,11 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ system splash: the app's dark teal with the logo (never the light default) -->
+        <item name="windowSplashScreenBackground">@color/gq_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/gq_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:statusBarColor">@color/gq_bg</item>
+        <item name="android:navigationBarColor">@color/gq_bg</item>
     </style>
 </resources>

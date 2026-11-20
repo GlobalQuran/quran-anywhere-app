@@ -42,7 +42,7 @@ function create() {
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  win.loadURL("gq://app/");
+  win.loadURL("gq://app/" + (app.isPackaged ? "" : process.env.GQ_DEV_QUERY || ""));
   // links to other sites open in the person's browser, never inside the app
   const out = (url) => { try { return new URL(url).origin !== "gq://app"; } catch (e) { return true; } };
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: "deny" }; });
@@ -53,6 +53,7 @@ function create() {
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {
   serve();
+  require("./auth").register();
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   create();
   app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) create(); });

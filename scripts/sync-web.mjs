@@ -1,6 +1,7 @@
 /* Copies the web reader (../quran-anywhere) into www/ for Capacitor and Electron, and adds the app layer (native/native.js).
    The reader is never edited here: everything the apps need on top is in native/. www/ is generated, never committed. */
 import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +23,9 @@ for (const d of dirs) cpSync(join(src, d), join(out, d), { recursive: true });
 // the app layer: loaded first, so it can set the reader's switches before the reader reads them
 cpSync(join(root, "native"), join(out, "native"), { recursive: true });
 let html = readFileSync(join(out, "index.html"), "utf8");
-const tag = '<script src="native/native.js"></script>\n';
+// versioned by content: Android keeps the reader's service worker between app updates, and it must never serve an older native.js
+const nativeV = createHash("sha1").update(readFileSync(join(root, "native/native.js"))).digest("hex").slice(0, 8);
+const tag = '<script src="native/native.js?v=' + nativeV + '"></script>\n';
 if (!html.includes("native/native.js")) html = html.replace(/<script>\s*\/\* Links like/, tag + "<script>\n/* Links like");
 if (!html.includes("native/native.js")) { console.error("Could not place native.js in index.html"); process.exit(1); }
 // the reader's own scripts wait until native.js has set the platform up (it loads them in the same order)

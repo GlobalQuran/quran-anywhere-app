@@ -16,8 +16,7 @@
     "dist:store-win": "npm run web && electron-builder --win appx --x64 --arm64"
   },
   "devDependencies": {
-    "electron": "^45.4.1",
-    "electron-builder": "^26.18.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/browser": "^8.0.5",
@@ -29,6 +28,8 @@
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.4",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "gq-store": "file:plugins/gq-store"
   },
   "main": "electron/main.js",
@@ -40,8 +41,7 @@
       "buildResources": "electron/build"
     },
     "files": [
-      "electron/main.js",
-      "electron/preload.js",
+      "electron/*.js",
       "www/**/*",
       "package.json"
     ],

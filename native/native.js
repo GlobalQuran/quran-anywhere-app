@@ -17,6 +17,8 @@
   if (native || electron) {
     window.GQ_GA = true;       // usage statistics are on in the apps (the reader runs them by itself only on globalquran.com)
     window.GQ_URLS = "hash";   // links stay inside the app
+    try { var da = localStorage.getItem("gq.dev.auth"), dl = localStorage.getItem("gq.dev.login"); if (da) window.GQ_AUTH_URL = da; if (dl) window.GQ_LOGIN_URL = dl; } catch (e) {}   // testing against a local login service (only localhost addresses are accepted, see okHost)
+    window.GQ_SITE = false;    // no GlobalQuran.com top bar (Quran / Salat / For developers / Donate / V5) or site footer links in any app (the web view's host is "localhost", which the reader treats as a test site)
   }
 
   /* ---------- hold the reader's scripts until the layer is ready ---------- */
@@ -31,10 +33,136 @@
     })();
   }
   function boot() {
-    var ready = platform === "ios" ? iosStore().catch(function (e) { console.log("[gq] offline store failed: " + e); }) : Promise.resolve();
+    var ready = Promise.resolve();
+    if (native || electron) ready = ready.then(account).catch(function (e) { console.log("[gq] sign-in layer failed: " + e); });
+    if (platform === "ios") ready = ready.then(iosStore).catch(function (e) { console.log("[gq] offline store failed: " + e); });
     ready.then(loadReader);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+
+  /* ---------- sign-in (optional; the reader's own login.js does the screens and the sync) ----------
+   * The reader signs in with a cookie on the website, which a phone's web view does not keep for another site. In the apps the login page opens in the
+   * system browser (Google and Apple work there, and the app never sees a password) and hands back a one-time code; the code is swapped for a device
+   * token kept in the device's secure storage (Keychain / Android Keystore / the desktop's own encryption). From the token the app gets short
+   * access tokens, which are added to the reader's calls to the login service (session, sync, sign out). */
+  var qs = new URLSearchParams(location.search);   // ?auth= and ?loginurl= point at a local login service for testing (same switches as login.js; only localhost or globalquran.com)
+  var okHost = function (v, d) { try { var u = new URL(v); return u.hostname === "localhost" || u.hostname === "127.0.0.1" || /(^|\.)globalquran\.com$/.test(u.hostname) ? u.origin : d; } catch (e) { return d; } };
+  var AUTH = okHost(qs.get("auth") || window.GQ_AUTH_URL, "https://api-login.globalquran.com"), LOGIN = okHost(qs.get("loginurl") || window.GQ_LOGIN_URL, "https://login.globalquran.com");
+  var RETURN = "com.globalquran.app://auth";
+
+  function phoneAuth() {
+    var SS = cap.Plugins.SecureStorage, Browser = cap.Plugins.Browser, App = cap.Plugins.App;
+    var KEY = "gq.device", state = null, cur = null, inflight = null;
+    var realFetch = window.fetch.bind(window);
+    var b64u = function (buf) { var s = ""; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+    var rand = function () { return b64u(crypto.getRandomValues(new Uint8Array(32))); };
+    var post = function (path, body) { return realFetch(AUTH + path, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", body: JSON.stringify(body) }); };
+    // the plugin's own calls (Keychain on iOS, Android Keystore); the page has no bundler, so its helper class is not available here
+    var save = function () { return SS.internalSetItem({ prefixedKey: KEY, data: JSON.stringify(state), access: "afterFirstUnlock" }).catch(function () {}); };
+    var clear = function () { state = null; cur = null; return SS.internalRemoveItem({ prefixedKey: KEY }).catch(function () {}); };
+
+    var ready = SS.internalGetItem({ prefixedKey: KEY }).then(function (r) { try { state = r && r.data ? JSON.parse(r.data) : null; } catch (e) { state = null; } }, function () { state = null; });
+
+    function access() {
+      return ready.then(function () {
+        if (!state) return null;
+        if (cur && cur.exp - 60000 > Date.now()) return cur;
+        return inflight || (inflight = post("/api/gq/app/refresh", { refresh_token: state.refresh }).then(function (r) {
+          if (r.status === 401) return clear().then(function () { return null; });
+          if (!r.ok) throw new Error("refresh " + r.status);
+          return r.json().then(function (j) { cur = { t: j.token, exp: Date.now() + j.expires_in * 1000 }; state.user = j.user; save(); return cur; });
+        }).then(function (v) { inflight = null; return v; }, function (e) { inflight = null; throw e; }));
+      });
+    }
+    function signIn(provider) {
+      var verifier = rand(), st = rand();
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)).then(function (h) {
+        var url = new URL(LOGIN + "/");
+        url.searchParams.set("mode", "app"); url.searchParams.set("challenge", b64u(h)); url.searchParams.set("redirect_uri", RETURN);
+        url.searchParams.set("state", st); url.searchParams.set("reason", "save");
+        if (provider) url.searchParams.set("provider", provider);
+        if (LOGIN.indexOf("localhost") > 0 || LOGIN.indexOf("127.0.0.1") > 0) console.log("[gq] login url: " + url.toString());   // only when testing against a local login service
+        return new Promise(function (ok, no) {
+          var handles = [];
+          var done = function (fn, v) { handles.forEach(function (x) { try { x.remove(); } catch (e) {} }); try { Browser.close(); } catch (e) {} fn(v); };
+          Promise.resolve(App.addListener("appUrlOpen", function (e) {
+            if (String(e.url).indexOf(RETURN) !== 0) return;
+            var q = new URL(e.url).searchParams;
+            if (q.get("state") !== st || !q.get("code")) return done(no, new Error("sign-in was not completed"));
+            done(ok, q.get("code"));
+          })).then(function (x) { handles.push(x); });
+          Promise.resolve(Browser.addListener("browserFinished", function () { setTimeout(function () { done(no, new Error("cancelled")); }, 1200); })).then(function (x) { handles.push(x); });
+          Browser.open({ url: url.toString() });
+        }).then(function (code) {
+          return post("/api/gq/app/token", { code: code, verifier: verifier, device: platform }).then(function (r) {
+            if (!r.ok) throw new Error("token " + r.status);
+            return r.json();
+          });
+        }).then(function (j) { state = { refresh: j.refresh_token, user: j.user }; cur = { t: j.token, exp: Date.now() + j.expires_in * 1000 }; return save(); });
+      });
+    }
+    function signOut() {
+      var r = state && state.refresh; return clear().then(function () { if (r) post("/api/gq/app/logout", { refresh_token: r }).catch(function () {}); });
+    }
+    return { access: access, signIn: signIn, signOut: signOut, user: function () { return ready.then(function () { return state && state.user; }); } };
+  }
+
+  function account() {
+    var auth = electron ? window.gqElectron.auth : phoneAuth();
+    if (!auth) return;
+    var realFetch = window.fetch.bind(window), realOpen = window.open.bind(window);
+    var json = function (status, body) { return new Response(JSON.stringify(body), { status: status, headers: { "Content-Type": "application/json" } }); };
+    var withToken = function (input, init, t) {
+      var h = new Headers((init && init.headers) || (input && input.headers) || {}); h.set("Authorization", "Bearer " + t);
+      return realFetch(typeof input === "string" ? input : input.url, Object.assign({}, init, { headers: h, credentials: "omit" }));
+    };
+    window.fetch = function (input, init) {
+      var u = typeof input === "string" ? input : input && input.url ? input.url : "";
+      if (u.indexOf(AUTH + "/") !== 0) return realFetch(input, init);
+      var path = u.slice(AUTH.length);
+      if (path === "/api/gq/providers") {   // the Google "Continue as" card cannot run inside an app's web view; sign-in goes through the browser
+        return realFetch(input, init).then(function (r) { return r.json().then(function (j) { delete j.googleClientId; return json(200, j); }); });
+      }
+      if (path === "/api/gq/session") {
+        return auth.access().then(function (a) { return auth.user().then(function (user) { return a || user ? json(200, { user: user }) : json(401, { detail: "Authentication required" }); }); },
+          function () { return auth.user().then(function (user) { return user ? json(200, { user: user }) : json(401, { detail: "Authentication required" }); }); });   // offline: still signed in on this device
+      }
+      if (path.indexOf("/api/gq/sync") === 0) {
+        return auth.access().then(function (a) { return a ? withToken(input, init, a.t) : json(401, { detail: "Authentication required" }); });
+      }
+      if (path === "/api/v1/auth/logout") return auth.signOut().then(function () { return json(200, { message: "Logged out successfully" }); });
+      return realFetch(input, init);
+    };
+    // the reader opens its sign-in in a pop-up window; here that becomes the system browser, and the reader is told when it ends
+    window.open = function (url, name, feat) {
+      if (String(url).indexOf(LOGIN + "/") !== 0) return realOpen(url, name, feat);
+      var handle = { closed: false, close: function () {}, focus: function () {} };
+      var provider = null; try { provider = new URL(url).searchParams.get("provider"); } catch (e) {}
+      auth.signIn(provider).catch(function (e) { console.log("[gq] sign-in: " + e); }).then(function () { handle.closed = true; });
+      return handle;
+    };
+    window.GQ_ACCOUNT = auth;
+
+    /* Deleting the account from inside the app (the stores require it): a link next to "Sign out" in Settings, added whenever the reader draws that row */
+    function addDelete() {
+      var row = document.querySelector("#tab-settings .sg-side.on");
+      if (!row || row.querySelector(".gq-del")) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "sg-link gq-del"; b.textContent = "Delete account"; b.style.marginLeft = "14px";
+      b.onclick = function () {
+        if (!confirm("Delete your Global Quran account?\n\nYour account and the saved verses, place and settings kept in it are removed from our servers. What is saved on this device stays. This cannot be undone.")) return;
+        auth.access().then(function (a) {
+          if (!a) throw new Error("signed out");
+          return realFetch(AUTH + "/api/gq/account/delete", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + a.t }, credentials: "omit", body: JSON.stringify({ confirm: true }) });
+        }).then(function (r) {
+          if (!r.ok) throw new Error("delete " + r.status);
+          return auth.signOut();
+        }).then(function () { alert("Your account has been deleted."); location.reload(); }, function () { alert("Could not delete the account. Check your connection and try again."); });
+      };
+      row.appendChild(b);
+    }
+    new MutationObserver(addDelete).observe(document.documentElement, { childList: true, subtree: true });
+    addDelete();
+  }
 
   /* ---------- iPhone / iPad: saved files on the device ---------- */
   function iosStore() {

@@ -70,21 +70,19 @@ dens = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 for d, k in dens.items():
     px_icon = int(48 * k)
     ic = flat.resize((px_icon, px_icon), Image.LANCZOS).convert("RGBA")
-    # legacy square icon: the phone's own mask is not applied, so give it softly rounded corners like the logo
-    m = Image.new("L", (px_icon * 4, px_icon * 4), 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, px_icon * 4 - 1, px_icon * 4 - 1), radius=int(px_icon * 4 * 0.2), fill=255)
-    ic.putalpha(m.resize((px_icon, px_icon), Image.LANCZOS))
-    save(ic, res, "mipmap-" + d, "ic_launcher.png")
+    # legacy square icon: the logo as it is, with its own slight corner curve (about 5 %), nothing added
+    save(rounded.resize((px_icon, px_icon), Image.LANCZOS), res, "mipmap-" + d, "ic_launcher.png")
     # legacy round icon
     rm = Image.new("L", (px_icon * 4, px_icon * 4), 0)
     ImageDraw.Draw(rm).ellipse((0, 0, px_icon * 4 - 1, px_icon * 4 - 1), fill=255)
     rc = flat.resize((px_icon, px_icon), Image.LANCZOS).convert("RGBA"); rc.putalpha(rm.resize((px_icon, px_icon), Image.LANCZOS))
     save(rc, res, "mipmap-" + d, "ic_launcher_round.png")
-    # adaptive foreground: 108 dp canvas, the logo inside the 66 % safe zone, transparent elsewhere
+    # adaptive foreground: 108 dp canvas; the logo's full art fills the 72 dp the phone shows, so whatever shape the phone cuts (circle, squircle,
+    # square) is filled by the logo itself and not by a small logo floating in a dark shape. The medallion stays inside the 66 dp safe zone.
     fp = int(108 * k)
     fg = Image.new("RGBA", (fp, fp), (0, 0, 0, 0))
-    inner = int(fp * 0.62)
-    lg = rounded.resize((inner, inner), Image.LANCZOS)
+    inner = int(fp * 0.70)
+    lg = flat.resize((inner, inner), Image.LANCZOS).convert("RGBA")
     fg.paste(lg, ((fp - inner) // 2, (fp - inner) // 2), lg)
     save(fg, res, "mipmap-" + d, "ic_launcher_foreground.png")
     # Android splash images (portrait and landscape)
@@ -96,6 +94,11 @@ for d, k in dens.items():
         s.paste(lg2, ((sw - L) // 2, (sh - L) // 2), lg2)
         out_dir = "drawable-%s-%s" % (orient, d)
         save(s, res, out_dir, "splash.png")
+# Android 12+ system splash: the logo on the app's dark teal. The system masks this icon to a circle two thirds of its width, so the logo sits well inside.
+sp_icon = Image.new("RGBA", (960, 960), (0, 0, 0, 0))
+lg = rounded.resize((430, 430), Image.LANCZOS)
+sp_icon.paste(lg, ((960 - 430) // 2, (960 - 430) // 2), lg)
+save(sp_icon, res, "drawable-nodpi", "gq_splash_icon.png")
 with open(os.path.join(ROOT, res, "values/ic_launcher_background.xml"), "w") as f:
     f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#%02X%02X%02X</color>\n</resources>\n' % DARK)
 vec = os.path.join(ROOT, res, "drawable-v24/ic_launcher_foreground.xml")
