@@ -121,7 +121,9 @@
       if (u.indexOf(AUTH + "/") !== 0) return realFetch(input, init);
       var path = u.slice(AUTH.length);
       if (path === "/api/gq/providers") {   // the Google "Continue as" card cannot run inside an app's web view; sign-in goes through the browser
-        return realFetch(input, init).then(function (r) { return r.json().then(function (j) { delete j.googleClientId; return json(200, j); }); });
+        // if the list cannot be fetched (offline, or the server does not yet allow this app) still offer both; the choice is made in the browser anyway
+        return realFetch(input, init).then(function (r) { return r.json().then(function (j) { delete j.googleClientId; return json(200, j); }); })
+          .catch(function () { return json(200, { providers: ["google", "apple"] }); });
       }
       if (path === "/api/gq/session") {
         return auth.access().then(function (a) { return auth.user().then(function (user) { return a || user ? json(200, { user: user }) : json(401, { detail: "Authentication required" }); }); },
