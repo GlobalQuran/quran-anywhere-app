@@ -9,7 +9,7 @@ android {
     namespace = "com.globalquran.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.globalquran.app"
+        applicationId "com.globalquran.official"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
