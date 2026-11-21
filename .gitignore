@@ -12,3 +12,4 @@ android/.idea/
 dist/
 out/
 *.log
+release/
