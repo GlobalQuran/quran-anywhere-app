@@ -73,9 +73,10 @@ Sign in with Apple: offered next to Google (guideline 4.8). Account deletion: in
 ## Screenshots (in `release/screenshots/`, git-ignored)
 
 - iphone-6.9 (1320x2868): 5 shots. ipad-13 (2064x2752): 5 shots. android-phone (1080x2400): 5 shots (light first, then dark; Read, Listen, Menu, Verse actions, Night).
+- mac (2880x1800): 5 shots from `node scripts/mac-shots.mjs` (Read, Listen, surah picker, shortcuts, Night). Mac App Store build: `npm run dist:mas` (see rules/apps.md).
 - Still to make: Play feature graphic 1024x500, Play 512x512 icon (from `resources/`), more Android/iPad shots if wanted.
 
 ## Desktop
 
-- Mac: `dist/Global Quran-1.0.0-universal.dmg` (not yet signed with Developer ID or notarised, so Gatekeeper warns).
+- Mac: Mac App Store build uploaded (1.0.0, `npm run dist:mas`). The direct-download `dist/Global Quran-1.0.0-universal.dmg` is not signed with Developer ID or notarised and is not the route we use.
 - Windows: `dist/Global Quran Setup 1.0.0.exe` (not yet code signed, SmartScreen warns). Microsoft Store: needs Partner Center identity; `npm run dist:store-win`.

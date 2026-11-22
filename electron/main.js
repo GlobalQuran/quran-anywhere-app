@@ -33,6 +33,7 @@ function setupOta() {
     return b;
   };
   ota = createOta({ userData: app.getPath("userData"), bundled: WWW, shell: SHELL, base, fetchBuffer, log: (m) => console.log("[gq] update: " + m) });
+  if (process.mas) return;   // Mac App Store build: no downloaded updates (the store delivers new versions), so the reader is always the copy in the app
   ipcMain.on("gq:ota:ready", (e, v) => { try { if (String(e.senderFrame.url).startsWith("gq://app/")) ota.ready(String(v || "")); } catch (x) {} });   // (URL().origin is "null" for custom schemes, so compare the text)
   const check = () => ota.check().then((m) => console.log("[gq] update: " + m)).catch(() => {});
   setTimeout(check, 8000); setInterval(check, 6 * 3600e3);

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Mac App Store build: sandboxed. Network client for the reader's data and audio; network server only for the loopback sign-in callback (127.0.0.1). -->
+  <key>com.apple.security.app-sandbox</key><true/>
+  <key>com.apple.security.network.client</key><true/>
+  <key>com.apple.security.network.server</key><true/>
+  <key>com.apple.application-identifier</key><string>H4VP9ZS9FY.com.globalquran.app</string>
+  <key>com.apple.developer.team-identifier</key><string>H4VP9ZS9FY</string>
+</dict>
+</plist>

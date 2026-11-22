@@ -15,7 +15,8 @@
     "dist:win": "npm run web && electron-builder --win nsis --x64 --arm64",
     "dist:linux": "npm run web && electron-builder --linux AppImage --x64 --arm64",
     "dist:store-win": "npm run web && electron-builder --win appx --x64 --arm64",
-    "ota": "npm run web && node scripts/make-ota.mjs"
+    "ota": "npm run web && node scripts/make-ota.mjs",
+    "dist:mas": "npm run web && electron-builder --mac mas --universal"
   },
   "devDependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
@@ -72,6 +73,15 @@
       "identityName": "GlobalQuran.App",
       "publisher": "CN=PLACEHOLDER",
       "publisherDisplayName": "Global Quran"
+    },
+    "mas": {
+      "entitlements": "electron/build/entitlements.mas.plist",
+      "entitlementsInherit": "electron/build/entitlements.mas.inherit.plist",
+      "provisioningProfile": "electron/build/embedded.provisionprofile",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "category": "public.app-category.reference",
+      "type": "distribution"
     }
   },
   "author": "Global Quran",
