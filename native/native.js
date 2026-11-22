@@ -14,6 +14,14 @@
   var electron = !!window.gqElectron;
   var platform = electron ? "desktop" : native ? cap.getPlatform() : "web";   // "ios" | "android" | "desktop" | "web"
   window.GQ_APP = { native: native, electron: electron, platform: platform };
+  /* API key per app, so the admin usage pages show which one is used most (web, ios, android, mac, windows, linux, quest, visionos).
+   * The reader (gq-api.js) sends window.GQ_API_KEY with every request. Identification keys, not secrets (they sit in every copy of the app).
+   * A build that has no key here (older apps) keeps working as before: the API lets the apps in without one for now (rules/api.md). */
+  var KEYS = { ios: "gq_ios_2246b2d4b8642107ec6a8a347430939e", android: "gq_android_32e7af9243429bceface60400170fbca", mac: "gq_mac_934eca0eb0bf63ee87df6b84a6e305a3", windows: "gq_windows_55d874ed221d0fccd55004bf396e6f0d", linux: "gq_linux_4ccc09bb7dba01141a54cde0150640d3" };
+  var kind = electron ? ({ darwin: "mac", win32: "windows", linux: "linux" })[window.gqElectron.platform] : native ? platform : "";
+  if (kind && KEYS[kind] && !window.GQ_API_KEY) window.GQ_API_KEY = KEYS[kind];
+  window.GQ_APP.key = kind;
+
   if (native || electron) {
     window.GQ_GA = true;       // usage statistics are on in the apps (the reader runs them by itself only on globalquran.com)
     window.GQ_URLS = "hash";   // links stay inside the app
