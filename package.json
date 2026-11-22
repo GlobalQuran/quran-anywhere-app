@@ -55,7 +55,7 @@
       "target": [
         "dmg"
       ],
-      "bundleVersion": "3",
+      "bundleVersion": "4",
       "extendInfo": {
         "ITSAppUsesNonExemptEncryption": false
       }
