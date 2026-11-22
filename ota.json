@@ -1,0 +1,5 @@
+{
+  "minShell": 2,
+  "minDesktopShell": 1,
+  "note": "minShell = the lowest app build (iOS CFBundleVersion / Android versionCode) that may take a bundle. minDesktopShell = the same for the desktop apps (SHELL in electron/main.js). Raise a number when a bundle needs a native part or shell change that older installs do not have, and ship that app build first."
+}

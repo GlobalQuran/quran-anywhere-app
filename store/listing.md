@@ -6,10 +6,10 @@ Review before pasting into App Store Connect / Google Play Console. Nothing here
 
 **Name:** Global Quran (30 chars max on both stores)
 **Subtitle (App Store, 30):** Read, listen, memorise
-**Short description (Play, 80):** Read and listen to the Quran with tajweed colours, translations and offline surahs.
+**Short description (Play, 80):** Read and listen to the Quran with tajweed colours. Text and audio work offline.
 
 **Promotional text (App Store, 170):**
-Read the Quran in colour-coded tajweed, listen to recitation, and save surahs to read offline. Free, no ads.
+Read the Quran in colour-coded tajweed, listen to recitation, and save surahs, text and audio, to use offline. Free, no ads.
 
 **Full description (4000):**
 Global Quran is a calm, beautiful Quran reader for your phone, tablet and computer.
@@ -25,7 +25,7 @@ LISTEN
 - Follow along as each verse is highlighted
 
 OFFLINE
-- Save any of the 114 surahs to read on a plane or with no signal
+- Save any of the 114 surahs, text and audio, to read and listen on a plane or with no signal
 - See how much space the offline library uses and manage it in one place
 
 SAVE AND SYNC (optional)
@@ -72,7 +72,7 @@ Sign in with Apple: offered next to Google (guideline 4.8). Account deletion: in
 
 ## Screenshots (in `release/screenshots/`, git-ignored)
 
-- iphone-6.9 (1320x2868): 4 shots. ipad-13 (2064x2752): 2 shots. android-phone (1080x2400): 2 shots.
+- iphone-6.9 (1320x2868): 5 shots. ipad-13 (2064x2752): 5 shots. android-phone (1080x2400): 5 shots (light first, then dark; Read, Listen, Menu, Verse actions, Night).
 - Still to make: Play feature graphic 1024x500, Play 512x512 icon (from `resources/`), more Android/iPad shots if wanted.
 
 ## Desktop

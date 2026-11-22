@@ -1,6 +1,6 @@
 /* Copies the web reader (../quran-anywhere) into www/ for Capacitor and Electron, and adds the app layer (native/native.js).
    The reader is never edited here: everything the apps need on top is in native/. www/ is generated, never committed. */
-import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,5 +32,13 @@ if (!html.includes("native/native.js")) { console.error("Could not place native.
 const held = ["gq-api.js", "analytics.js", "offline.js", "app.js", "site.js", "login.js"];
 for (const f of held) html = html.replace(new RegExp('<script src="(' + f.replace(".", "\\.") + '[^"]*)"[^>]*></script>'), '<script type="text/gq-defer" src="$1"></script>');
 if ((html.match(/text\/gq-defer/g) || []).length !== held.length) { console.error("Not every reader script could be held back"); process.exit(1); }
+// the bundle's version (shown to native.js as <meta name="gq-bundle">): a hash of every file, so a changed file always means a new version
+// and the same files never look like an update. native.js compares it with latest.json from the update host (see scripts/make-ota.mjs).
+const walk = d => readdirSync(d).sort().flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+const all = createHash("sha1"); for (const f of walk(out)) { all.update(f.slice(out.length)); all.update(f === join(out, "index.html") ? html : readFileSync(f)); }
+const bundle = "b" + all.digest("hex").slice(0, 10);
+html = html.replace("<head>", '<head>\n<meta name="gq-bundle" content="' + bundle + '">');
+if (!html.includes("gq-bundle")) { console.error("Could not place the bundle version in index.html"); process.exit(1); }
 writeFileSync(join(out, "index.html"), html);
-console.log("www/ ready from " + src);
+writeFileSync(join(out, "gq-bundle.json"), JSON.stringify({ version: bundle }) + "\n");
+console.log("www/ ready from " + src + " (bundle " + bundle + ")");

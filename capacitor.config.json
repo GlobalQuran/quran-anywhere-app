@@ -21,6 +21,14 @@
     },
     "SystemBars": {
       "style": "DARK"
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "resetWhenUpdate": true,
+      "appReadyTimeout": 15000,
+      "statsUrl": "",
+      "updateUrl": "https://globalquran.com/app-updates/unused",
+      "channelUrl": "https://globalquran.com/app-updates/unused"
     }
   }
 }

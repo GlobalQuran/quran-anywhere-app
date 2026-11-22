@@ -21,11 +21,62 @@
     window.GQ_SITE = false;    // no GlobalQuran.com top bar (Quran / Salat / For developers / Donate / V5) or site footer links in any app (the web view's host is "localhost", which the reader treats as a test site)
   }
 
+  /* ---------- over-the-air updates (iPhone, iPad, Android) ----------
+   * The apps carry a copy of the reader, but a newer copy can be handed to them without a store release: on launch (and when the app comes back to the
+   * front, at most every 6 hours) the app reads <site>/app-updates/latest.json; if its version differs from the one running (<meta name="gq-bundle">)
+   * the zip is downloaded, checked against its sha256 and used from the next time the app goes to the background (or is started). Only the web part
+   * changes: a bundle that needs a newer native part says so with minShell (app build number) and older apps skip it. Safety: the updater plugin
+   * rolls back to the previous bundle if a new one does not call notifyAppReady() within 15 s, and never tries a bundle that failed again.
+   * Made by `npm run ota`, see README. */
+  var meta = document.querySelector('meta[name="gq-bundle"]');
+  window.GQ_BUNDLE = meta ? meta.content : "";
+  function ota() {
+    var P = cap.Plugins, U = P.CapacitorUpdater, A = P.App;
+    if (!U) return;
+    U.notifyAppReady().catch(function () {});   // first of all, on every start: without it the updater takes the new bundle back
+    var base; try { base = new URL(localStorage.getItem("gq.dev.ota") || "https://globalquran.com").origin; } catch (e) { base = "https://globalquran.com"; }
+    if (!/^https:\/\/([a-z0-9-]+\.)*globalquran\.com$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) base = "https://globalquran.com";
+    var pending = null, pendingV = "", lastCheck = 0, busy = false;
+    // a bundle that was switched to and did not come up (the updater took it back and deleted it) is remembered here, so it is never fetched again
+    var bad = []; try { bad = JSON.parse(localStorage.getItem("gq.ota.bad") || "[]"); var tried = localStorage.getItem("gq.ota.trying"); if (tried) { if (tried !== window.GQ_BUNDLE && bad.indexOf(tried) < 0) bad.push(tried); localStorage.removeItem("gq.ota.trying"); localStorage.setItem("gq.ota.bad", JSON.stringify(bad.slice(-20))); } } catch (e) {}
+    var say = function (m) { console.log("[gq] update: " + m); };
+    function check() {
+      if (busy || pending || Date.now() - lastCheck < 6 * 3600e3 && !window.GQ_OTA_FORCE) return;
+      busy = true; lastCheck = Date.now();
+      fetch(base + "/app-updates/latest.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+        if (!m || !m.version || !m.url || !m.sha256 || m.version === window.GQ_BUNDLE || bad.indexOf(m.version) >= 0) return;
+        if (new URL(m.url).origin !== base) return say("ignored, not from our site");
+        return A.getInfo().then(function (info) {
+          if ((parseInt(info.build, 10) || 0) < (m.minShell || 1)) return say(m.version + " needs a newer app (" + info.build + " < " + m.minShell + ")");
+          return U.list().then(function (l) {
+            var have = (l.bundles || []).filter(function (b) { return b.version === m.version; })[0];
+            if (have && have.status === "error") return say(m.version + " failed before; skipped");
+            return have || U.download({ url: m.url, version: m.version, checksum: m.sha256 });
+          }).then(function (b) { return U.next({ id: b.id }).then(function () { pending = b.id; pendingV = m.version; say(m.version + " ready, used when the app next goes to the background"); }); });
+        });
+      }).catch(function (e) { say("check failed: " + (e && e.message || e)); }).then(function () { busy = false; });
+    }
+    function apply() {
+      if (!pending) return; var id = pending, v = pendingV; pending = null;
+      try { localStorage.setItem("gq.ota.trying", v); } catch (e) {}
+      // Android keeps the reader's service worker, whose copy of the page would otherwise answer first; the saved surahs and recitations (gq-offline) stay
+      (window.caches && caches.keys ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf("gq-shell-") === 0; }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve())
+        .catch(function () {}).then(function () { return U.set({ id: id }); }).catch(function (e) { say("could not switch: " + (e && e.message || e)); });
+    }
+    A.addListener("appStateChange", function (s) { if (s.isActive) check(); else apply(); });
+    window.GQ_OTA = { check: function () { window.GQ_OTA_FORCE = true; lastCheck = 0; check(); }, apply: apply };
+    setTimeout(check, 6000);
+  }
+  if (native && (platform === "ios" || platform === "android")) { try { ota(); } catch (e) { console.log("[gq] updater failed: " + e); } }
+
+  /* ---------- desktop updates ---------- the main process (electron/ota.js) serves the newest bundle that came up; the reader says it did, below, once its scripts have loaded. */
+
   /* ---------- hold the reader's scripts until the layer is ready ---------- */
   function loadReader() {
     var list = [].slice.call(document.querySelectorAll('script[type="text/gq-defer"]'));
     (function next() {
-      var old = list.shift(); if (!old) return;
+      var old = list.shift();
+      if (!old) { if (electron && window.gqElectron.ota) setTimeout(function () { try { window.gqElectron.ota.ready(window.GQ_BUNDLE); } catch (e) {} }, 3000); return; }   // desktop: tell the main process this bundle came up (electron/ota.js)
       var s = document.createElement("script");
       s.src = old.getAttribute("src"); s.async = false;
       s.onload = s.onerror = next;

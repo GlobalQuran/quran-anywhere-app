@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("gqElectron", {
   platform: process.platform,
+  ota: { ready: (version) => ipcRenderer.send("gq:ota:ready", String(version || "")) },
   auth: {
     access: () => ipcRenderer.invoke("gq:auth:access"),
     user: () => ipcRenderer.invoke("gq:auth:user"),
