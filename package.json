@@ -54,7 +54,11 @@
       "category": "public.app-category.reference",
       "target": [
         "dmg"
-      ]
+      ],
+      "bundleVersion": "2",
+      "extendInfo": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "win": {
       "target": [
