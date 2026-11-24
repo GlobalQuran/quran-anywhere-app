@@ -195,6 +195,7 @@ public class GqCarService extends MediaLibraryService {
         String id = item.mediaId;
         String q = item.requestMetadata.searchQuery;
         if (q != null && !q.trim().isEmpty()) {
+            if (q.toLowerCase(Locale.ROOT).contains("kursi")) { List<MediaItem> l = playlist(2, 255); return new Resolved(l, indexOf(l, 255)); }
             int s = matchSurah(q);
             if (s > 0) { List<MediaItem> l = playlist(s, 1); return new Resolved(l, 0); }
             int[] last = lastPosition(); List<MediaItem> l = playlist(last[0], last[1]); return new Resolved(l, indexOf(l, last[1]));
@@ -210,21 +211,32 @@ public class GqCarService extends MediaLibraryService {
         return null;
     }
 
-    /** "play surah al kahf", "surah 36", "ya sin", "juz amma": the surah the words point to (0 when none). */
+    /** How a name sounds, so "ya sin", "yasin" and "Yaseen" (or "rahman" and "Ar-Rahmaan") are the same word. */
+    private static String sound(String t) {
+        String x = t.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+        x = x.replaceAll("^(al|an|ar|as|ash|at|ad|az|adh|ath|az)(?=[a-z]{3})", "");
+        x = x.replace("ee", "i").replace("ii", "i").replace("aa", "a").replace("oo", "u").replace("uu", "u").replace("ou", "u").replace("ei", "i")
+                .replace("kh", "k").replace("q", "k").replace("th", "t").replace("dh", "d").replace("sh", "s").replace("ay", "ai").replace("aw", "au");
+        x = x.replaceAll("(.)\\1", "$1").replaceAll("h$", "").replaceAll("[ae]$", "");
+        return x;
+    }
+
+    /** "play surah al kahf", "surah 36", "ya sin", "rahman", "juz amma": the surah the words point to (0 when none). */
     private int matchSurah(String query) {
         String q = query.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9\\u0600-\\u06FF ]", " ").replaceAll("\\s+", " ").trim();
-        if (q.contains("juz amma")) return 78;
+        if (q.contains("juz amma") || q.contains("juz ama")) return 78;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:surah|sura|chapter)?\\s*(\\d{1,3})").matcher(q);
         if (m.find()) { int n = Integer.parseInt(m.group(1)); if (n >= 1 && n <= 114) return n; }
-        String qc = q.replaceAll("(?:play |surah |sura |chapter |al |an |ar |as |ash |at |ad |az |the |quran |recite )", "").replace(" ", "").replace("-", "");
-        if (qc.length() < 3) return 0;
+        String words = q.replaceAll("\\b(play|surah|sura|surat|chapter|the|quran|recite|read|please|me|listen|to|of|from)\\b", " ");
+        String qs = sound(words);
+        if (qs.length() < 2) return 0;
         int best = 0;
         for (CarCatalog.Surah s : CarCatalog.surahs(this)) {
-            String name = s.en.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "").replaceAll("^(al|an|ar|as|ash|at|ad|az)", "");
-            if (name.isEmpty()) continue;
-            if (name.equals(qc)) return s.n;
-            if (best == 0 && (name.startsWith(qc) || qc.startsWith(name)) && Math.min(name.length(), qc.length()) >= 3) best = s.n;
             if (!s.ar.isEmpty() && q.contains(s.ar)) return s.n;
+            String name = sound(s.en);
+            if (name.isEmpty()) continue;
+            if (name.equals(qs)) return s.n;
+            if (best == 0 && Math.min(name.length(), qs.length()) >= 3 && (name.startsWith(qs) || qs.startsWith(name))) best = s.n;
         }
         return best;
     }
