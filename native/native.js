@@ -94,6 +94,7 @@
   function boot() {
     var ready = Promise.resolve();
     if (native || electron) ready = ready.then(account).catch(function (e) { console.log("[gq] sign-in layer failed: " + e); });
+    if (platform === "ios") try { carLink(); } catch (e) { console.log("[gq] car link failed: " + e); }
     if (platform === "ios") ready = ready.then(iosStore).catch(function (e) { console.log("[gq] offline store failed: " + e); });
     ready.then(loadReader);
   }
@@ -231,6 +232,22 @@
     }
     new MutationObserver(addDelete).observe(document.documentElement, { childList: true, subtree: true });
     addDelete();
+  }
+
+  /* ---------- iPhone: CarPlay shares the reader's place and reciter, and the two never play at the same time ---------- */
+  function carLink() {
+    var GS = cap.Plugins && cap.Plugins.GqStore; if (!GS || !GS.carSync) return;
+    var send = function () {
+      try {
+        var pos = (localStorage.getItem("gq2.pos") || "").split(":"), r = localStorage.getItem("gq2.reciter") || "";
+        GS.carSync({ surah: +pos[0] || 0, ayah: +pos[1] || 0, reciter: r }).catch(function () {});
+      } catch (e) {}
+    };
+    addEventListener("gq:store", function (e) { var k = e && e.detail && e.detail.k; if (k === "pos" || k === "reciter") send(); });
+    document.addEventListener("pause", function () { send(); }, true);
+    document.addEventListener("play", function () { try { GS.carPause().catch(function () {}); } catch (e) {} }, true);   // the reader started: the car player yields
+    GS.addListener("carPlay", function () { var a = document.getElementById("audio"); if (a && !a.paused) a.pause(); });   // the car started: the reader yields
+    send();
   }
 
   /* ---------- iPhone / iPad: saved files on the device ---------- */

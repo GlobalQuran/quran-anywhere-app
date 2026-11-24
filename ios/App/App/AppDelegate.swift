@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import CarPlay
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -36,6 +37,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        // CarPlay: the car's screen is its own scene, handled by the listening-only template code in the GqStore plugin
+        if connectingSceneSession.role == .carTemplateApplication {
+            let car = UISceneConfiguration(name: "CarPlay", sessionRole: connectingSceneSession.role)
+            if let cls = NSClassFromString("GqCarSceneDelegate") { car.delegateClass = cls }
+            return car
+        }
         let config = UISceneConfiguration(name: "Default Configuration",
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self

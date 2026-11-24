@@ -14,11 +14,30 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "excludeFromBackup", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "freeSpace", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "webSignIn", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "webSignIn", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "carSync", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "carPause", returnType: CAPPluginReturnPromise)
     ]
 
     private var session: ASWebAuthenticationSession?
     private let presenter = SignInPresenter()
+
+    public override func load() {
+        // CarPlay (listening only): keep the scene delegate in the binary and let the car player tell the reader when it starts, so the two never play together
+        _ = GqCarSceneDelegate.self
+        DispatchQueue.main.async { CarPlayer.shared.onPlay = { [weak self] in self?.notifyListeners("carPlay", data: [:]) } }
+    }
+
+    /// The reader says where the person is (surah, verse) and which reciter, so CarPlay's "Continue" picks up from there.
+    @objc func carSync(_ call: CAPPluginCall) {
+        let s = call.getInt("surah") ?? 0, a = call.getInt("ayah") ?? 0, r = call.getString("reciter")
+        DispatchQueue.main.async { CarPlayer.shared.adopt(surah: s, ayah: a, reciterId: r); call.resolve() }
+    }
+
+    /// The reader started playing: the car player stops.
+    @objc func carPause(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { if CarPlayer.shared.isPlaying { CarPlayer.shared.pause() }; call.resolve() }
+    }
 
     @objc func webSignIn(_ call: CAPPluginCall) {
         guard let text = call.getString("url"), let url = URL(string: text), url.scheme == "https" || url.scheme == "http",
