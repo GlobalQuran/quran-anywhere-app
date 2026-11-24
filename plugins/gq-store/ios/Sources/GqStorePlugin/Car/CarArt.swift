@@ -57,19 +57,16 @@ enum CarArt {
         sized.draw(at: CGPoint(x: rect.midX - sz.width / 2, y: rect.midY - sz.height / 2))
     }
 
-    /// The Now Playing picture: rings, the calligraphic name and "AL-BAQARA · 2:255".
-    static func artwork(surah n: Int, label: String, side: CGFloat = 600) -> UIImage {
-        let key = "a-\(n)-\(label)-\(Int(side))"
+    /// The Now Playing picture, also the small card beside the map: the Arabic name, large, on rings of light (no small text: it would not be readable at card size).
+    static func artwork(surah n: Int, side: CGFloat = 600) -> UIImage {
+        let key = "a-\(n)-\(Int(side))"
         lock.lock(); if let c = cache[key] { lock.unlock(); return c }; lock.unlock()
         let size = CGSize(width: side, height: side)
         let img = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { r in
             let ctx = r.cgContext
             background(ctx, size)
             rings(ctx, size, outer: side)
-            drawName(n, in: CGRect(x: 0, y: side * 0.28, width: side, height: side * 0.42), size: side * 0.2, color: goldPale)
-            let para = NSMutableParagraphStyle(); para.alignment = .center
-            let cap = NSAttributedString(string: label, attributes: [.font: UIFont.systemFont(ofSize: side * 0.036, weight: .semibold), .foregroundColor: caption, .kern: side * 0.007, .paragraphStyle: para])
-            cap.draw(in: CGRect(x: 0, y: side * 0.88, width: side, height: side * 0.06))
+            drawName(n, in: CGRect(x: 0, y: side * 0.22, width: side, height: side * 0.54), size: side * 0.3, color: goldPale)
         }
         lock.lock(); cache[key] = img; lock.unlock()
         return img

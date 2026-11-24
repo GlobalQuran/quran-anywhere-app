@@ -203,27 +203,43 @@ final class CarPlayer: NSObject {
 
     private func changed() { onChange?() }
 
+    /// Reference first: "2:255 · Al-Baqara" (the small card beside the map cuts long lines, so the number leads).
     func title(_ e: Entry) -> String {
         let s = CarCatalog.surah(e.surah)
-        return e.ayah == 0 ? "\(s.en) · Bismillah" : "\(s.en) · \(e.surah):\(e.ayah)"
+        return e.ayah == 0 ? "Bismillah · \(s.en)" : "\(e.surah):\(e.ayah) · \(s.en)"
+    }
+
+    /// How far through the surah we are, in verses: the Bismillah (where it is read) is slot 0, verse 1 is slot 1 (slot 0 for Al-Fatiha and At-Tawba).
+    private func surahProgress(_ e: Entry) -> (elapsed: Double, total: Double) {
+        let s = CarCatalog.surah(e.surah)
+        let hasBismillah = e.surah != 1 && e.surah != 9
+        let slot = Double(hasBismillah ? e.ayah : e.ayah - 1)
+        let total = Double(hasBismillah ? s.c + 1 : s.c)
+        let d = duration
+        let frac = d > 0 ? min(1, elapsed / d) : 0
+        return (min(total, slot + frac), total)
     }
 
     private func updateNowPlaying() {
         guard let e = current else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
         let s = CarCatalog.surah(e.surah)
-        let label = e.ayah == 0 ? "\(s.en.uppercased()) · BISMILLAH" : "\(s.en.uppercased()) · \(e.surah):\(e.ayah)"
-        let art = MPMediaItemArtwork(boundsSize: CGSize(width: 600, height: 600)) { _ in CarArt.artwork(surah: e.surah, label: label) }
+        let art = MPMediaItemArtwork(boundsSize: CGSize(width: 600, height: 600)) { _ in CarArt.artwork(surah: e.surah) }
+        // the bar shows the place in the surah (verse by verse), not the seconds of one short verse; the rate tells the car how fast it moves
+        let p = surahProgress(e)
+        let verseSeconds = duration > 0 ? duration : 8
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title(e),
             MPMediaItemPropertyArtist: reciter.name,
             MPMediaItemPropertyAlbumTitle: e.ayah == 0 ? "Global Quran" : "Verse \(e.ayah) of \(s.c)",
             MPMediaItemPropertyArtwork: art,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(rate) : 0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(rate),
+            MPMediaItemPropertyPlaybackDuration: p.total,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: p.elapsed,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(rate) / verseSeconds : 0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0 / 8.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue
         ]
-        if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
+        if !isPlaying { info[MPNowPlayingInfoPropertyPlaybackRate] = 0.0 }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
     }
 }

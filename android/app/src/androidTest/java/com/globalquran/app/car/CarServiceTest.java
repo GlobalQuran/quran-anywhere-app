@@ -121,4 +121,24 @@ public class CarServiceTest {
         playAndWait(new MediaItem.Builder().setMediaId("").setRequestMetadata(new MediaItem.RequestMetadata.Builder().setSearchQuery("play ayat al kursi").build()).build(), "v:2:255");
         playAndWait(new MediaItem.Builder().setMediaId("").setRequestMetadata(new MediaItem.RequestMetadata.Builder().setSearchQuery("surah al baqarah").build()).build(), "v:2:0");
     }
+
+    @Test public void barShowsPlaceInSurahAndTitleLeadsWithReference() throws Exception {
+        MediaItem cur = playAndWait(new MediaItem.Builder().setMediaId("v:2:255").build(), "v:2:255");
+        String title = null;
+        for (int i = 0; i < 20 && title == null; i++) {
+            final CharSequence[] t = new CharSequence[1];
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> t[0] = browser.getMediaMetadata().title);
+            if (t[0] != null) title = t[0].toString(); else Thread.sleep(500);
+        }
+        System.out.println("CARTEST title=" + title);
+        assertTrue("title " + title, title != null && title.startsWith("2:255 · "));
+        final long[] v = new long[3];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { v[0] = browser.getDuration(); v[1] = browser.getCurrentPosition(); browser.seekTo(1_000_000L); });
+        Thread.sleep(1500);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { MediaItem now = browser.getCurrentMediaItem(); v[2] = (now != null && now.mediaId.equals("v:2:255") && browser.getCurrentPosition() < 256 * 10_000L && browser.getCurrentPosition() >= 255 * 10_000L) ? 0 : 1; });
+        System.out.println("CARTEST bar duration=" + v[0] + " position=" + v[1] + " seekable=" + v[2]);
+        assertEquals(287 * 10_000L, v[0]);                       // 286 verses + the Bismillah
+        assertTrue("position " + v[1], v[1] >= 255 * 10_000L && v[1] < 256 * 10_000L);
+        assertEquals("dragging the bar must do nothing", 0, v[2]);
+    }
 }

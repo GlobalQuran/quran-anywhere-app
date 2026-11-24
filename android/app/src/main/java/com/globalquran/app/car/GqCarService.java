@@ -60,13 +60,52 @@ public class GqCarService extends MediaLibraryService {
                 .setHandleAudioBecomingNoisy(true)
                 .build();
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        session = new MediaLibrarySession.Builder(this, player, new Callback()).setSessionActivity(open).build();
+        session = new MediaLibrarySession.Builder(this, new SurahProgressPlayer(player), new Callback()).setSessionActivity(open).build();
         session.setCustomLayout(ImmutableList.of(speedButton()));
         player.addListener(new Player.Listener() {
             @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) { remember(item); }
             @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) nextSurah(); }
         });
         io.execute(() -> { reciter = CarReciters.find(this, prefs.getString("reciter", CarReciters.DEFAULT)); });
+    }
+
+    /**
+     * The progress bar shows the place in the surah, not the seconds of one short verse: each verse is a slot of 10 seconds,
+     * the bar sits at (verse slot + how far into this verse) of (all slots). Previous / next still move by verse, and the bar cannot be dragged.
+     */
+    private final class SurahProgressPlayer extends androidx.media3.common.ForwardingPlayer {
+        private static final long SLOT = 10_000;
+        SurahProgressPlayer(Player p) { super(p); }
+
+        private long[] slots() {
+            MediaItem cur = getWrappedPlayer().getCurrentMediaItem();
+            int[] id = parseVerse(cur == null ? null : cur.mediaId);
+            if (id == null) return null;
+            CarCatalog.Surah s = CarCatalog.surah(GqCarService.this, id[0]);
+            boolean bis = id[0] != 1 && id[0] != 9;
+            long slot = bis ? id[1] : id[1] - 1;
+            long total = bis ? s.c + 1 : s.c;
+            return new long[]{slot, total};
+        }
+
+        @Override public long getCurrentPosition() {
+            long[] sl = slots(); if (sl == null) return super.getCurrentPosition();
+            return Math.min(sl[1] * SLOT, sl[0] * SLOT + Math.min(SLOT - 1, Math.max(0, super.getCurrentPosition())));
+        }
+        @Override public long getContentPosition() { return getCurrentPosition(); }
+        @Override public long getBufferedPosition() { return getCurrentPosition(); }
+        @Override public long getDuration() { long[] sl = slots(); return sl == null ? super.getDuration() : sl[1] * SLOT; }
+        @Override public long getContentDuration() { return getDuration(); }
+        @Override public Player.Commands getAvailableCommands() {
+            return super.getAvailableCommands().buildUpon()
+                    .remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM).remove(Player.COMMAND_SEEK_BACK).remove(Player.COMMAND_SEEK_FORWARD).build();
+        }
+        // the fake position must never be used to jump inside a verse
+        @Override public void seekTo(long positionMs) { }
+        @Override public void seekTo(int mediaItemIndex, long positionMs) { if (mediaItemIndex != getCurrentMediaItemIndex()) super.seekTo(mediaItemIndex, 0); }
+        @Override public void seekForward() { }
+        @Override public void seekBack() { }
+        @Override public boolean isCommandAvailable(int command) { return getAvailableCommands().contains(command); }
     }
 
     @Nullable @Override public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) { return session; }
@@ -115,7 +154,8 @@ public class GqCarService extends MediaLibraryService {
 
     private MediaItem verseItem(int surah, int ayah) {
         CarCatalog.Surah s = CarCatalog.surah(this, surah);
-        String title = ayah == 0 ? s.en + " · Bismillah" : s.en + " · " + surah + ":" + ayah;
+        // reference first: the small card beside the map cuts long lines, so the number leads
+        String title = ayah == 0 ? "Bismillah · " + s.en : surah + ":" + ayah + " · " + s.en;
         MediaMetadata md = new MediaMetadata.Builder()
                 .setTitle(title).setArtist(reciter.name)
                 .setAlbumTitle(ayah == 0 ? "Global Quran" : "Verse " + ayah + " of " + s.c)

@@ -46,13 +46,10 @@ final class CarArt {
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
         t.setStyle(Paint.Style.FILL); t.setColor(PALE); t.setTextAlign(Paint.Align.CENTER); t.setTypeface(face(ctx));
         String text = su.ar.isEmpty() ? su.en : su.ar;
-        t.setTextSize(s * 0.2f);
-        float w = t.measureText(text), max = s * 0.78f;
+        t.setTextSize(s * 0.3f);
+        float w = t.measureText(text), max = s * 0.8f;
         if (w > max) t.setTextSize(t.getTextSize() * max / w);
-        cv.drawText(text, s / 2f, s * 0.49f + t.getTextSize() * 0.3f, t);
-        Paint n = new Paint(Paint.ANTI_ALIAS_FLAG);
-        n.setColor(0xFFCFB35A); n.setTextAlign(Paint.Align.CENTER); n.setTextSize(s * 0.055f); n.setTypeface(Typeface.DEFAULT_BOLD); n.setLetterSpacing(0.12f);
-        cv.drawText(su.en.toUpperCase(), s / 2f, s * 0.92f, n);
+        cv.drawText(text, s / 2f, s * 0.49f + t.getTextSize() * 0.3f, t);   // large, no small text: it would not be readable at card size
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         bm.compress(Bitmap.CompressFormat.PNG, 90, bo);
         byte[] out = bo.toByteArray();
