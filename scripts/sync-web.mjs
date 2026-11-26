@@ -15,8 +15,8 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // only what the page needs (no rules, docs, graph, embed demo, site-only pages)
-const files = ["index.html", "app.css", "app.js", "offline.js", "sw.js", "gq-api.js", "analytics.js", "site.js", "site.css", "login.js", "login.css", "site.webmanifest", "favicon.ico", "privacy.html"];
-const dirs = ["data", "fonts", "img"];
+const files = ["index.html", "i18n.js", "app.css", "app.js", "offline.js", "sw.js", "gq-api.js", "analytics.js", "site.js", "site.css", "login.js", "login.css", "site.webmanifest", "favicon.ico", "privacy.html"];
+const dirs = ["data", "fonts", "img", "lang"];
 for (const f of files) if (existsSync(join(src, f))) cpSync(join(src, f), join(out, f));
 for (const d of dirs) cpSync(join(src, d), join(out, d), { recursive: true });
 
