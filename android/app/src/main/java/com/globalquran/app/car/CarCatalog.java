@@ -10,10 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The 114 surahs (names, verse counts, global first verse), read once from the app's bundled reader files, and the juz table. */
-final class CarCatalog {
-    static final class Surah {
-        final int n, c, g;
-        final String ar, en, me, place;
+public final class CarCatalog {
+    public static final class Surah {
+        public final int n, c, g;
+        public final String ar, en, me, place;
         Surah(int n, String ar, String en, String me, int c, int g, String type) {
             this.n = n; this.ar = ar; this.en = en; this.me = me; this.c = c; this.g = g;
             this.place = "D".equals(type) ? "Medinan" : "Meccan";
@@ -26,7 +26,7 @@ final class CarCatalog {
 
     private static List<Surah> surahs;
 
-    static synchronized List<Surah> surahs(Context ctx) {
+    public static synchronized List<Surah> surahs(Context ctx) {
         if (surahs != null) return surahs;
         List<Surah> out = new ArrayList<>();
         try (InputStream in = ctx.getAssets().open("public/data/surahs.json")) {
@@ -45,5 +45,5 @@ final class CarCatalog {
         return out;
     }
 
-    static Surah surah(Context ctx, int n) { return surahs(ctx).get(Math.max(0, Math.min(113, n - 1))); }
+    public static Surah surah(Context ctx, int n) { return surahs(ctx).get(Math.max(0, Math.min(113, n - 1))); }
 }

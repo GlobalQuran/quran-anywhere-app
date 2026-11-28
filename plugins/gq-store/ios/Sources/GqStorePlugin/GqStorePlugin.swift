@@ -16,7 +16,10 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "freeSpace", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "webSignIn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "carSync", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "carPause", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "carPause", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetSync", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "widgetSaved", returnType: CAPPluginReturnPromise)
     ]
 
     private var session: ASWebAuthenticationSession?
@@ -25,7 +28,62 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
     public override func load() {
         // CarPlay (listening only): keep the scene delegate in the binary and let the car player tell the reader when it starts, so the two never play together
         _ = GqCarSceneDelegate.self
-        DispatchQueue.main.async { CarPlayer.shared.onPlay = { [weak self] in self?.notifyListeners("carPlay", data: [:]) } }
+        DispatchQueue.main.async {
+            GqShared.playing = false   // a fresh start: nothing is sounding yet, whatever was shared before
+            CarPlayer.shared.onPlay = { [weak self] in self?.notifyListeners("carPlay", data: [:]) }
+            CarPlayer.shared.onPlace = { [weak self] p in self?.notifyListeners("nativePlace", data: ["pos": p.ref, "at": p.at]) }
+            GqRemote.toReader = { [weak self] cmd, value in self?.notifyListeners("widgetCommand", data: ["command": cmd, "value": value]) }
+        }
+    }
+
+    /// The reader hands over what the car screen and the home screen widgets show: the place, the player and the language.
+    @objc func widgetSync(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let playing = call.getBool("playing") ?? false
+            if playing { CarPlayer.shared.yield() }
+            GqRemote.readerPlaying = playing
+            // the place is taken only when it is not older than the one here (the car or a widget may have moved on while the page slept)
+            if let ref = call.getString("pos"), let at = call.getDouble("at"), let p = GqPlace(ref: ref, at: at), at >= (GqShared.place?.at ?? 0), !(CarPlayer.shared.owns && CarPlayer.shared.isPlaying) {
+                GqShared.place = p
+            }
+            if !CarPlayer.shared.owns || playing {
+                GqShared.playing = playing
+                GqShared.recited = playing ? call.getString("recited").flatMap { GqPlace(ref: $0) } : nil
+                GqShared.speed = call.getDouble("speed") ?? 1
+                GqShared.repeatVerse = call.getBool("repeat") ?? false
+                if let n = call.getString("reciterName") { GqShared.reciterName = n }
+            }
+            if let w = call.getObject("words") { GqShared.words = w.compactMapValues { $0 as? String } }
+            GqShared.rtl = call.getBool("rtl") ?? false
+            GqShared.arabicNames = call.getBool("arabicNames") ?? false
+            GqShared.digitZero = call.getInt("zero") ?? 0
+            if let t = call.getString("translation") { GqShared.translation = t }
+            GqShared.translationRTL = call.getBool("translationRtl") ?? false
+            if let bm = call.getArray("saved") as? [String] { GqShared.saved = bm }
+            GqShared.defaults.set(call.getString("auth") ?? "", forKey: "gqw.auth")
+            CarPlayer.shared.adopt(reciterId: call.getString("reciter"))
+            GqShared.reload()
+            call.resolve()
+        }
+    }
+
+    /// What changed natively while the page was away: the place, saves made on a widget, and whether the native player is on.
+    @objc func widgetState(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            var out: [String: Any] = ["saves": GqShared.pendingSaves, "playing": CarPlayer.shared.owns && CarPlayer.shared.isPlaying, "chosen": GqShared.takeChosen()]
+            if let p = GqShared.place { out["pos"] = p.ref; out["at"] = p.at }
+            call.resolve(out)
+        }
+    }
+
+    /// The reader has taken over these widget saves.
+    @objc func widgetSaved(_ call: CAPPluginCall) {
+        var pending = GqShared.pendingSaves
+        if let done = call.getObject("saves") { for (k, v) in done where pending[k] == (v as? Bool) { pending[k] = nil } }
+        if let bm = call.getArray("saved") as? [String] { GqShared.saved = bm }
+        GqShared.pendingSaves = pending
+        GqShared.reload()
+        call.resolve()
     }
 
     /// The reader says where the person is (surah, verse) and which reciter, so CarPlay's "Continue" picks up from there.
@@ -36,7 +94,7 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// The reader started playing: the car player stops.
     @objc func carPause(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { if CarPlayer.shared.isPlaying { CarPlayer.shared.pause() }; call.resolve() }
+        DispatchQueue.main.async { GqRemote.readerPlaying = true; CarPlayer.shared.yield(); call.resolve() }
     }
 
     @objc func webSignIn(_ call: CAPPluginCall) {

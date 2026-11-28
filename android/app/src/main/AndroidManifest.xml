@@ -30,6 +30,13 @@
                 <data android:scheme="com.globalquran.app" android:host="auth" />
             </intent-filter>
 
+            <!-- a home screen widget was tapped: open the reader at its verse -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="com.globalquran.app" android:host="open" />
+            </intent-filter>
+
         </activity>
 
         <!-- Android Auto (listening only): a media library service; the car app descriptor says this app is a media app -->
@@ -46,6 +53,28 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
+        <!-- Home screen widgets: Continue, Player, The verse -->
+        <receiver android:name=".widget.GqContinueWidget" android:label="@string/gqw_continue_label" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gqw_continue" />
+        </receiver>
+        <receiver android:name=".widget.GqPlayerWidget" android:label="@string/gqw_player_label" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gqw_player" />
+        </receiver>
+        <receiver android:name=".widget.GqVerseWidget" android:label="@string/gqw_verse_label" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gqw_verse" />
+        </receiver>
+        <receiver android:name=".widget.GqActionReceiver" android:exported="false" />
+        <service android:name=".widget.GqVerseService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -60,6 +89,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 </manifest>

@@ -1,7 +1,7 @@
 {
   "name": "quran-anywhere-app",
   "productName": "Global Quran",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Global Quran: the reader in its own app for iPhone, iPad, Android, Windows, Mac and Linux. Wraps the web reader (../quran-anywhere); no reader code is copied by hand.",
   "scripts": {
@@ -55,7 +55,7 @@
       "target": [
         "dmg"
       ],
-      "bundleVersion": "4",
+      "bundleVersion": "5",
       "extendInfo": {
         "ITSAppUsesNonExemptEncryption": false
       }

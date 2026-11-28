@@ -74,7 +74,8 @@ Sign in with Apple: offered next to Google (guideline 4.8). Account deletion: in
 
 - iphone-6.9 (1320x2868): 5 shots. ipad-13 (2064x2752): 5 shots. android-phone (1080x2400): 5 shots (light first, then dark; Read, Listen, Menu, Verse actions, Night).
 - mac (2880x1800): 5 shots from `node scripts/mac-shots.mjs` (Read, Listen, surah picker, shortcuts, Night). Mac App Store build: `npm run dist:mas` (see rules/apps.md).
-- Still to make: Play feature graphic 1024x500, Play 512x512 icon (from `resources/`), more Android/iPad shots if wanted.
+- In every store language (prepared 27 Nov 2026, `release/screenshots/phones/`): `node scripts/phone-shots.mjs <dir> iphone|ipad|android` and the Play feature graphic from `node scripts/play-headers.mjs <dir>`; texts from `store/phones/listing.py`. See rules/apps.md.
+- Play 512x512 icon: `resources/play-store-icon-512.png`.
 
 ## Desktop
 

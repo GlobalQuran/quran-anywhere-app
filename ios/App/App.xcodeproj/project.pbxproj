@@ -7,8 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		11FCDD04CC1FCA0AD1ADD51E /* GqIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435268F689D8CBD56B31F949 /* GqIntents.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
-		A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy */; };
+		39589CDF6047AB2779FE5A1F /* GqPlayerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC25919B7D5DC772D5F1DF32 /* GqPlayerWidget.swift */; };
+		3A21A31F7FB09A5655A547F1 /* GqText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B88C5339CD84728B3C774287 /* GqText.swift */; };
+		4ABF5D09A0DBB98C9B6800D2 /* GqStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B41B8D001E1CABBF270CA9 /* GqStyle.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -16,12 +19,57 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5946CC4C2207AC5C081D5171 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCD4E8DD4DB3F38A138D51FD /* Foundation.framework */; };
+		6213A43D7FC3EFC0B384F6F9 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B953B175DD33DFBAD28B1D2A /* SwiftUI.framework */; };
+		842EFFF5E7624D2103FC0375 /* GqShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29E174C82E5A9FE96D557960 /* GqShared.swift */; };
+		8DAFD1759FE0471D5DE705D1 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E0934B9B050B0DAEFAA32625 /* WidgetKit.framework */; };
+		8ED9007BAB386A73F32550BF /* sura_names.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 1B2A27AFAE3854627ACE0DC2 /* sura_names.woff2 */; };
+		92F3CE5530B48B26300AD3ED /* GqIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435268F689D8CBD56B31F949 /* GqIntents.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		97E6BAF4F86C60C118F40B42 /* CarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF838C2FDB7658BBABEC76B /* CarModels.swift */; };
+		A117D9F2C450D27D6501C1F2 /* AmiriQuran-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 3FF1F49FD65E6037CDCA49EB /* AmiriQuran-Regular.ttf */; };
+		A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy */; };
+		A217EF6EE10B77B928546522 /* surahs.json in Resources */ = {isa = PBXBuildFile; fileRef = 286F114D76107D9668437177 /* surahs.json */; };
+		C10BFA543B4A4F6053424E41 /* GqVerseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6B73A98790B7AA91B1F0CC /* GqVerseWidget.swift */; };
+		C9F4CBEB93D6633F7C28B615 /* GqProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5BB29A5D800F615EC52D59 /* GqProvider.swift */; };
+		CD390A3FC4333F594E33AF81 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 07D7D0B7FC988EEBDB175A78 /* PrivacyInfo.xcprivacy */; };
+		DAB2CFFC33E6EB8B4A0DF704 /* GqContinueWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D785B5720A9E0EA8739593EE /* GqContinueWidget.swift */; };
+		EEA097AFE86EFCD0F1BF176C /* GqWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7288A0D58D92BAA00ED68BD /* GqWidgetBundle.swift */; };
+		EF9534C56D7239616A18DD53 /* GqWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C793A8932C9BC450241CA3FB /* GqWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		3FEBCA459590BE1E85AC33A3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D52016831A354945212F76BB;
+			remoteInfo = GqWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CBD1659082A416AC958BE8E7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EF9534C56D7239616A18DD53 /* GqWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		07D7D0B7FC988EEBDB175A78 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1B2A27AFAE3854627ACE0DC2 /* sura_names.woff2 */ = {isa = PBXFileReference; includeInIndex = 1; name = sura_names.woff2; path = fonts/sura_names.woff2; sourceTree = "<group>"; };
+		286F114D76107D9668437177 /* surahs.json */ = {isa = PBXFileReference; includeInIndex = 1; name = surahs.json; path = data/surahs.json; sourceTree = "<group>"; };
+		29E174C82E5A9FE96D557960 /* GqShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GqShared.swift; path = Shared/GqShared.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		3FF1F49FD65E6037CDCA49EB /* AmiriQuran-Regular.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = "AmiriQuran-Regular.ttf"; path = "fonts/AmiriQuran-Regular.ttf"; sourceTree = "<group>"; };
+		435268F689D8CBD56B31F949 /* GqIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqIntents.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -30,8 +78,23 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		87B41B8D001E1CABBF270CA9 /* GqStyle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqStyle.swift; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		9A5BB29A5D800F615EC52D59 /* GqProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqProvider.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		AE6B73A98790B7AA91B1F0CC /* GqVerseWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqVerseWidget.swift; sourceTree = "<group>"; };
+		B88C5339CD84728B3C774287 /* GqText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqText.swift; sourceTree = "<group>"; };
+		B953B175DD33DFBAD28B1D2A /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
+		BCD4E8DD4DB3F38A138D51FD /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		C793A8932C9BC450241CA3FB /* GqWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GqWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D785B5720A9E0EA8739593EE /* GqContinueWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqContinueWidget.swift; sourceTree = "<group>"; };
+		E0934B9B050B0DAEFAA32625 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS14.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
+		E1F4F463AF4F21EB69E04FF0 /* GqWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = GqWidgets.entitlements; sourceTree = "<group>"; };
+		E7288A0D58D92BAA00ED68BD /* GqWidgetBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqWidgetBundle.swift; sourceTree = "<group>"; };
+		E7C8B8D719B4E7870BAA68FF /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EBF838C2FDB7658BBABEC76B /* CarModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CarModels.swift; path = Car/CarModels.swift; sourceTree = "<group>"; };
+		EC25919B7D5DC772D5F1DF32 /* GqPlayerWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GqPlayerWidget.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -43,15 +106,76 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7E7507C6302238BB6A49D495 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5946CC4C2207AC5C081D5171 /* Foundation.framework in Frameworks */,
+				8DAFD1759FE0471D5DE705D1 /* WidgetKit.framework in Frameworks */,
+				6213A43D7FC3EFC0B384F6F9 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		061F7D50B2E67273FDB79FC9 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				BCD4E8DD4DB3F38A138D51FD /* Foundation.framework */,
+				E0934B9B050B0DAEFAA32625 /* WidgetKit.framework */,
+				B953B175DD33DFBAD28B1D2A /* SwiftUI.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		19B7FF69C1221CAD725EFA59 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				061F7D50B2E67273FDB79FC9 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		2FFFB9FD936E6E8BF41CD553 /* FromPlugin */ = {
+			isa = PBXGroup;
+			children = (
+				29E174C82E5A9FE96D557960 /* GqShared.swift */,
+				EBF838C2FDB7658BBABEC76B /* CarModels.swift */,
+			);
+			name = FromPlugin;
+			path = "../../../plugins/gq-store/ios/Sources/GqStorePlugin";
+			sourceTree = "<group>";
+		};
+		5022F2896063C101066BCF09 /* GqWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				E7288A0D58D92BAA00ED68BD /* GqWidgetBundle.swift */,
+				87B41B8D001E1CABBF270CA9 /* GqStyle.swift */,
+				9A5BB29A5D800F615EC52D59 /* GqProvider.swift */,
+				D785B5720A9E0EA8739593EE /* GqContinueWidget.swift */,
+				EC25919B7D5DC772D5F1DF32 /* GqPlayerWidget.swift */,
+				AE6B73A98790B7AA91B1F0CC /* GqVerseWidget.swift */,
+				B88C5339CD84728B3C774287 /* GqText.swift */,
+				E7C8B8D719B4E7870BAA68FF /* Info.plist */,
+				E1F4F463AF4F21EB69E04FF0 /* GqWidgets.entitlements */,
+				07D7D0B7FC988EEBDB175A78 /* PrivacyInfo.xcprivacy */,
+				2FFFB9FD936E6E8BF41CD553 /* FromPlugin */,
+				92FE5661AE2EBE6D292A132B /* FromReader */,
+			);
+			name = GqWidgets;
+			path = GqWidgets;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				6038E754D1301BA9AFF3D61A /* Shared */,
+				5022F2896063C101066BCF09 /* GqWidgets */,
+				19B7FF69C1221CAD725EFA59 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -59,6 +183,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				C793A8932C9BC450241CA3FB /* GqWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -80,6 +205,26 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		6038E754D1301BA9AFF3D61A /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				435268F689D8CBD56B31F949 /* GqIntents.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		92FE5661AE2EBE6D292A132B /* FromReader */ = {
+			isa = PBXGroup;
+			children = (
+				1B2A27AFAE3854627ACE0DC2 /* sura_names.woff2 */,
+				3FF1F49FD65E6037CDCA49EB /* AmiriQuran-Regular.ttf */,
+				286F114D76107D9668437177 /* surahs.json */,
+			);
+			name = FromReader;
+			path = ../App/public;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -90,10 +235,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				CBD1659082A416AC958BE8E7 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AF522B422BE0FA19CBF8854D /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -102,6 +249,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		D52016831A354945212F76BB /* GqWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 21C6ADBBFB0430BD14EE687F /* Build configuration list for PBXNativeTarget "GqWidgets" */;
+			buildPhases = (
+				BD4C5168B9FEC40D99A2BFF1 /* Sources */,
+				7E7507C6302238BB6A49D495 /* Frameworks */,
+				C35A557EAC33C490A976D310 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GqWidgets;
+			productName = GqWidgets;
+			productReference = C793A8932C9BC450241CA3FB /* GqWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -136,6 +300,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				D52016831A354945212F76BB /* GqWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -155,6 +320,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C35A557EAC33C490A976D310 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8ED9007BAB386A73F32550BF /* sura_names.woff2 in Resources */,
+				A117D9F2C450D27D6501C1F2 /* AmiriQuran-Regular.ttf in Resources */,
+				A217EF6EE10B77B928546522 /* surahs.json in Resources */,
+				CD390A3FC4333F594E33AF81 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -164,10 +340,37 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				11FCDD04CC1FCA0AD1ADD51E /* GqIntents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BD4C5168B9FEC40D99A2BFF1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EEA097AFE86EFCD0F1BF176C /* GqWidgetBundle.swift in Sources */,
+				4ABF5D09A0DBB98C9B6800D2 /* GqStyle.swift in Sources */,
+				C9F4CBEB93D6633F7C28B615 /* GqProvider.swift in Sources */,
+				DAB2CFFC33E6EB8B4A0DF704 /* GqContinueWidget.swift in Sources */,
+				39589CDF6047AB2779FE5A1F /* GqPlayerWidget.swift in Sources */,
+				C10BFA543B4A4F6053424E41 /* GqVerseWidget.swift in Sources */,
+				3A21A31F7FB09A5655A547F1 /* GqText.swift in Sources */,
+				92F3CE5530B48B26300AD3ED /* GqIntents.swift in Sources */,
+				842EFFF5E7624D2103FC0375 /* GqShared.swift in Sources */,
+				97E6BAF4F86C60C118F40B42 /* CarModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AF522B422BE0FA19CBF8854D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = GqWidgets;
+			target = D52016831A354945212F76BB /* GqWidgets */;
+			targetProxy = 3FEBCA459590BE1E85AC33A3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -344,9 +547,73 @@
 			};
 			name = Release;
 		};
+		8D3F511B573797D5F2DC1F76 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = GqWidgets/GqWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GqWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.globalquran.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) GQ_WIDGET";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CCE553F8DDE3C5A2CAF4BDD3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = GqWidgets/GqWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GqWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.globalquran.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) GQ_WIDGET";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		21C6ADBBFB0430BD14EE687F /* Build configuration list for PBXNativeTarget "GqWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CCE553F8DDE3C5A2CAF4BDD3 /* Release */,
+				8D3F511B573797D5F2DC1F76 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

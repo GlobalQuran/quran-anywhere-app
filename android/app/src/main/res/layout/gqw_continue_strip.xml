@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:id="@android:id/background" android:background="@drawable/gqw_bg" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="14dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+<FrameLayout android:layout_width="60dp" android:layout_height="match_parent" android:id="@+id/gqw_art">
+<ImageView android:id="@+id/gqw_rings" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/gqw_rings" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+<ImageView android:id="@+id/gqw_name" android:layout_width="match_parent" android:layout_height="match_parent" android:tint="@color/gqw_name" android:scaleType="fitCenter" android:importantForAccessibility="no" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="14dp" android:paddingBottom="14dp" />
+</FrameLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="10dp" android:layout_marginEnd="12dp">
+<TextView android:id="@+id/gqw_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15dp" android:textColor="@color/gqw_text" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:includeFontPadding="false" android:textStyle="bold" android:text="Al-Baqara · 2:255" />
+<TextView android:id="@+id/gqw_caption" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12dp" android:textColor="@color/gqw_caption" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:includeFontPadding="false" android:textStyle="bold" android:layout_marginTop="2dp" android:text="Continue" />
+<ProgressBar android:id="@+id/gqw_bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:progressDrawable="@drawable/gqw_progress" android:layout_marginTop="5dp" />
+</LinearLayout>
+<ImageView android:id="@+id/gqw_play" android:layout_width="42dp" android:layout_height="42dp" android:src="@drawable/gqw_ic_play" android:padding="10dp" android:tint="@color/gqw_on_gold" android:scaleType="fitCenter" android:background="@drawable/gqw_round_gold" />
+</LinearLayout>

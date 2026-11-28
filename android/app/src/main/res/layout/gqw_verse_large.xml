@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@android:id/background" android:background="@drawable/gqw_frame" android:paddingStart="18dp" android:paddingEnd="18dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+<ImageView android:id="@+id/gqw_head" android:layout_width="match_parent" android:layout_height="32dp" android:tint="@color/gqw_name" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+<TextView android:id="@+id/gqw_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12dp" android:textColor="@color/gqw_caption" android:maxLines="1" android:ellipsize="end" android:textAlignment="gravity" android:includeFontPadding="false" android:textStyle="bold" android:gravity="center" android:layout_marginTop="2dp" android:layout_marginBottom="6dp" android:text="94:5" />
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<ListView android:id="@+id/gqw_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/gqw_empty" android:gravity="center">
+<ImageView android:id="@+id/gqw_name" android:layout_width="match_parent" android:layout_height="0dp" android:tint="@color/gqw_name" android:scaleType="fitCenter" android:importantForAccessibility="no" android:layout_weight="1" />
+<TextView android:id="@+id/gqw_empty_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12dp" android:textColor="@color/gqw_mute" android:maxLines="1" android:ellipsize="end" android:textAlignment="gravity" android:includeFontPadding="false" android:gravity="center" android:text="Open the app" />
+</LinearLayout>
+</FrameLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:layoutDirection="ltr" android:layout_marginTop="8dp">
+<ImageView android:id="@+id/gqw_back" android:layout_width="42dp" android:layout_height="42dp" android:src="@drawable/gqw_ic_left" android:padding="9dp" android:tint="@color/gqw_soft_text" android:scaleType="fitCenter" android:background="@drawable/gqw_round_soft" android:contentDescription="Previous verse" />
+<ImageView android:id="@+id/gqw_play" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/gqw_ic_play" android:padding="12dp" android:tint="@color/gqw_on_gold" android:scaleType="fitCenter" android:background="@drawable/gqw_round_gold" android:layout_marginStart="18dp" android:layout_marginEnd="18dp" />
+<ImageView android:id="@+id/gqw_forward" android:layout_width="42dp" android:layout_height="42dp" android:src="@drawable/gqw_ic_right" android:padding="9dp" android:tint="@color/gqw_soft_text" android:scaleType="fitCenter" android:background="@drawable/gqw_round_soft" android:contentDescription="Next verse" />
+<ImageView android:id="@+id/gqw_save" android:layout_width="42dp" android:layout_height="42dp" android:src="@drawable/gqw_ic_star" android:padding="10dp" android:layout_marginStart="18dp" android:tint="@color/gqw_soft_text" android:scaleType="fitCenter" android:background="@drawable/gqw_round_soft" android:contentDescription="Save" />
+</LinearLayout>
+</LinearLayout>

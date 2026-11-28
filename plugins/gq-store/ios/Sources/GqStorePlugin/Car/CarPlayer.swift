@@ -18,6 +18,10 @@ final class CarPlayer: NSObject {
     private(set) var rate: Float = 1
     var onChange: (() -> Void)?
     var onPlay: (() -> Void)?
+    /// The place moved while this player was playing (the open reader follows it).
+    var onPlace: ((GqPlace) -> Void)?
+    /// True from the moment this player starts until the reader takes over: only then do the widgets show its state.
+    private(set) var owns = false
 
     private let player = AVQueuePlayer()
     private var meta: [ObjectIdentifier: Entry] = [:]
@@ -31,39 +35,82 @@ final class CarPlayer: NSObject {
     var elapsed: Double { let s = player.currentTime().seconds; return s.isFinite ? max(0, s) : 0 }
     var duration: Double { let s = player.currentItem?.duration.seconds ?? 0; return s.isFinite ? s : 0 }
 
-    // MARK: where we are (saved, and handed over by the reader)
+    // MARK: where we are (shared with the reader and the home screen widgets, GqShared)
     var lastPosition: Entry {
-        if let p = defaults.string(forKey: "gq.car.pos") {
-            let a = p.split(separator: ":").compactMap { Int($0) }
-            if a.count == 2, (1...114).contains(a[0]), a[1] >= 1 { return Entry(surah: a[0], ayah: min(a[1], CarCatalog.surah(a[0]).c)) }
+        if let p = GqShared.place { return Entry(surah: p.surah, ayah: max(1, min(p.ayah, CarCatalog.surah(p.surah).c))) }
+        if let p = defaults.string(forKey: "gq.car.pos"), let q = GqPlace(ref: p), q.ayah >= 1 {   // saved by version 1.1, before the shared place
+            return Entry(surah: q.surah, ayah: min(q.ayah, CarCatalog.surah(q.surah).c))
         }
         return Entry(surah: 1, ayah: 1)
     }
-    var hasPlayed: Bool { defaults.string(forKey: "gq.car.pos") != nil }
-    func rememberPosition(_ e: Entry) { guard e.ayah >= 1 else { return }; defaults.set("\(e.surah):\(e.ayah)", forKey: "gq.car.pos") }
+    var hasPlayed: Bool { GqShared.place != nil || defaults.string(forKey: "gq.car.pos") != nil }
+    /// This player reached a verse: it is now the place, on this device and (signed in) in the account.
+    private func rememberPosition(_ e: Entry) {
+        guard owns, e.ayah >= 1 else { return }
+        let p = GqPlace(surah: e.surah, ayah: e.ayah, at: GqShared.nowMs())
+        let moved = GqShared.place?.ref != p.ref
+        GqShared.place = p
+        guard moved else { return }
+        onPlace?(p)
+        Task { await PlaceSync.shared.send(p) }
+    }
 
-    /// The reader says where the person last was (and with which reciter); "Continue" in the car picks it up.
+    /// The reader of an older web bundle says where the person is and which reciter (the current one uses `widgetSync`).
     func adopt(surah: Int, ayah: Int, reciterId: String?) {
         guard (1...114).contains(surah), ayah >= 1 else { return }
-        if !isPlaying { rememberPosition(Entry(surah: surah, ayah: min(ayah, CarCatalog.surah(surah).c))) }
-        if let id = reciterId, !id.isEmpty, id != reciter.id { defaults.set(id, forKey: "gq.car.reciter"); Task { await loadReciter() } }
+        if !isPlaying { GqShared.place = GqPlace(surah: surah, ayah: min(ayah, CarCatalog.surah(surah).c), at: GqShared.nowMs()); GqShared.reload() }
+        adopt(reciterId: reciterId)
+    }
+    func adopt(reciterId: String?) {
+        if let id = reciterId, !id.isEmpty, id != reciter.id { GqShared.reciter = id; Task { await loadReciter() } }
+    }
+
+    /// "Continue": from the place (the account's, when another device moved on since). Resumes the loaded verse when that is still the place.
+    func continuePlace() async {
+        if let remote = await Self.within(seconds: 2.5, { await PlaceSync.shared.fetch() }), remote.at > (GqShared.place?.at ?? 0), remote.ref != GqShared.place?.ref {
+            GqShared.place = remote
+        }
+        await loadReciter()
+        let p = lastPosition
+        if let c = current, player.currentItem != nil, c.surah == p.surah, max(1, c.ayah) == p.ayah { resume() } else { play(surah: p.surah, ayah: p.ayah) }
+    }
+    private static func within<T: Sendable>(seconds: Double, _ work: @escaping @Sendable () async -> T?) async -> T? {
+        await withTaskGroup(of: T?.self) { g in
+            g.addTask { await work() }
+            g.addTask { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+    }
+
+    /// The reader started playing: this player stops and leaves the widgets to it.
+    func yield() {
+        guard owns else { if isPlaying { player.pause() }; return }
+        pause()
+        owns = false
+    }
+    private func takeOver() {
+        if !owns { rate = Float(GqShared.speed); repeatVerse = GqShared.repeatVerse }
+        owns = true
     }
 
     func loadReciter() async {
-        let id = defaults.string(forKey: "gq.car.reciter") ?? GqCar.defaultReciter
+        let shared = GqShared.reciter
+        let id = !shared.isEmpty ? shared : defaults.string(forKey: "gq.car.reciter") ?? GqCar.defaultReciter
         let r = await CarData.shared.reciter(id)
         if r != reciter { reciter = r; if current != nil { restart(at: current!, play: isPlaying) } else { changed() } }
         else { changed() }
     }
 
     func setReciter(_ r: CarReciter) {
-        defaults.set(r.id, forKey: "gq.car.reciter")
+        GqShared.reciter = r.id
         guard r != reciter else { return }
         reciter = r
         if let c = current { restart(at: c, play: isPlaying) } else { changed() }
     }
 
-    func setRate(_ r: Float) { rate = r; if isPlaying { player.rate = r }; updateNowPlaying(); changed() }
+    func setRate(_ r: Float) { rate = r; if owns { GqShared.speed = Double(r); GqShared.choose("speed", Double(r)) }; if isPlaying { player.rate = r }; updateNowPlaying(); changed() }
 
     // MARK: entries
     private func globalAyah(_ e: Entry) -> Int { e.ayah == 0 ? 1 : CarCatalog.surah(e.surah).g + e.ayah - 1 }
@@ -112,23 +159,26 @@ final class CarPlayer: NSObject {
 
     private func restart(at e: Entry, play: Bool) {
         configure()
+        if play { takeOver() }
         player.pause()
         player.removeAllItems(); meta.removeAll()
         let it = item(e)
         player.insert(it, after: nil)
         lastQueued = e; current = e
         topUp()
-        if e.ayah >= 1 { rememberPosition(e) }
-        if play { activateSession(); player.rate = rate; onPlay?() }
+        if play { rememberPosition(e); activateSession(); player.rate = rate; onPlay?() }
         updateNowPlaying(); changed()
     }
 
     func resume() {
         configure()
         if player.currentItem == nil { let p = lastPosition; play(surah: p.surah, ayah: p.ayah); return }
-        activateSession(); player.rate = rate; onPlay?(); updateNowPlaying(); changed()
+        takeOver(); activateSession(); player.rate = rate; onPlay?(); updateNowPlaying(); changed()
     }
-    func pause() { player.pause(); updateNowPlaying(); changed() }
+    func pause() {
+        player.pause(); updateNowPlaying(); changed()
+        if owns, let p = GqShared.place { Task { await PlaceSync.shared.send(p, now: true) } }
+    }
     func toggle() { isPlaying ? pause() : resume() }
     func next() { if let c = current, let n = following(c) { restart(at: n, play: true) } }
     func previous() {
@@ -191,7 +241,7 @@ final class CarPlayer: NSObject {
     private func itemChanged() {
         guard let it = player.currentItem, let e = meta[ObjectIdentifier(it)] else { return }
         current = e
-        if e.ayah >= 1 { rememberPosition(e) }
+        rememberPosition(e)
         topUp()
         updateNowPlaying(); changed()
     }
@@ -201,7 +251,17 @@ final class CarPlayer: NSObject {
         pause()
     }
 
-    private func changed() { onChange?() }
+    private func changed() { publish(); onChange?() }
+
+    /// What the home screen widgets show of this player.
+    private func publish() {
+        guard owns else { return }
+        GqShared.playing = isPlaying
+        GqShared.recited = current.map { GqPlace(surah: $0.surah, ayah: $0.ayah) }
+        GqShared.repeatVerse = repeatVerse
+        GqShared.reciterName = reciter.name
+        GqShared.reload()
+    }
 
     /// Reference first: "2:255 · Al-Baqara" (the small card beside the map cuts long lines, so the number leads).
     func title(_ e: Entry) -> String {

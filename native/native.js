@@ -79,6 +79,38 @@
 
   /* ---------- desktop updates ---------- the main process (electron/ota.js) serves the newest bundle that came up; the reader says it did, below, once its scripts have loaded. */
 
+  /* ---------- iPhone / iPad: the page stays below the status bar ----------
+   * The web view insets the page below the status bar and above the home indicator (capacitor.config.json ios.contentInset "always") while the reader's
+   * viewport is "cover". On some launches iOS leaves the scroll view at 0 instead of minus the top inset: the page starts under the clock, the web view
+   * then counts the visible area one status bar taller than the page (innerHeight > clientHeight) and the reader's 100dvh grows to match, which makes the
+   * wrong position a valid one for good. Both halves are needed: the reader is as tall as the page (100%, which does not follow the position), and a page
+   * found like this is scrolled back (iOS stops a negative scroll at the inset). A rotation passes through the same odd sizes for a moment, so only a place
+   * that stays wrong is moved; and the page can go on believing it is at that negative place when it is already right, so it is then told to go to 0 until
+   * it agrees (otherwise taps and pop-ups are measured from the wrong place). */
+  function iosInsetGuard() {
+    var style = document.createElement("style"); style.textContent = "html .app{height:100%}"; document.head.appendChild(style);
+    var root = document.documentElement, soon = 0, since = 0, moves = 0, tries = 0;
+    function look() {
+      var el = document.activeElement;
+      if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" && /^(text|search|email|password|number|tel|url)$/.test(el.type))) return;   // the keyboard moves the page itself
+      if (innerHeight - root.clientHeight > 1 || innerWidth - root.clientWidth > 1) {
+        if (moves >= 5) return;   // five moves did not help: leave the page alone until it has been right again
+        if (!since) since = Date.now();
+        else if (Date.now() - since >= 700) { since = 0; moves++; scrollTo(-200, -200); }
+        later();
+      } else {
+        since = 0; moves = 0;
+        if (scrollX >= 0 && scrollY >= 0) tries = 0; else if (tries++ < 20) { scrollTo(0, 0); later(); }
+      }
+    }
+    function later() { clearTimeout(soon); soon = setTimeout(look, 300); }
+    ["resize", "orientationchange", "pageshow", "load", "scroll"].forEach(function (n) { addEventListener(n, later); });
+    document.addEventListener("visibilitychange", later);
+    if (window.visualViewport) visualViewport.addEventListener("resize", later);
+    setInterval(look, 1000);   // all the time: the move can come without any event (seen in landscape)
+  }
+  if (native && platform === "ios") { try { iosInsetGuard(); } catch (e) { console.log("[gq] inset guard failed: " + e); } }
+
   /* ---------- hold the reader's scripts until the layer is ready ---------- */
   function loadReader() {
     var list = [].slice.call(document.querySelectorAll('script[type="text/gq-defer"]'));
@@ -94,7 +126,7 @@
   function boot() {
     var ready = Promise.resolve();
     if (native || electron) ready = ready.then(account).catch(function (e) { console.log("[gq] sign-in layer failed: " + e); });
-    if (platform === "ios") try { carLink(); } catch (e) { console.log("[gq] car link failed: " + e); }
+    if (native) try { nativeLink(); } catch (e) { console.log("[gq] widget link failed: " + e); }
     if (platform === "ios") ready = ready.then(iosStore).catch(function (e) { console.log("[gq] offline store failed: " + e); });
     ready.then(loadReader);
   }
@@ -118,7 +150,7 @@
     var rand = function () { return b64u(crypto.getRandomValues(new Uint8Array(32))); };
     var post = function (path, body) { return realFetch(AUTH + path, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", body: JSON.stringify(body) }); };
     // the plugin's own calls (Keychain on iOS, Android Keystore); the page has no bundler, so its helper class is not available here
-    var save = function () { return SS.internalSetItem({ prefixedKey: KEY, data: JSON.stringify(state), access: "afterFirstUnlock" }).catch(function () {}); };
+    var save = function () { return SS.internalSetItem({ prefixedKey: KEY, data: JSON.stringify(state), access: 2 }).catch(function () {}); };
     var clear = function () { state = null; cur = null; return SS.internalRemoveItem({ prefixedKey: KEY }).catch(function () {}); };
 
     var ready = SS.internalGetItem({ prefixedKey: KEY }).then(function (r) { try { state = r && r.data ? JSON.parse(r.data) : null; } catch (e) { state = null; } }, function () { state = null; });
@@ -234,20 +266,71 @@
     addDelete();
   }
 
-  /* ---------- iPhone: CarPlay shares the reader's place and reciter, and the two never play at the same time ---------- */
-  function carLink() {
-    var GS = cap.Plugins && cap.Plugins.GqStore; if (!GS || !GS.carSync) return;
+  /* ---------- iPhone and Android: home screen widgets and the car screen ----------
+   * The reader tells the native side where the person is, what is playing and in which language; the native side tells the reader what happened
+   * while it was away (the car or a widget moved on, a verse was saved from a widget), passes on widget buttons pressed while the reader is the one
+   * reciting, and the verse a widget was tapped on. The two players never sound together. Signed in, login.js carries the place to the account. */
+  var OPEN = "com.globalquran.app://open";
+  var WORDS = ["Continue", "Read", "Play", "Pause", "Save", "Saved", "Ayah {n} of {total}", "Bismillah", "You're offline", "Start reading", "Open the app",
+    "Saved surahs play in the app", "Continues in the app", "Previous verse", "Next verse", "Repeat", "Voices"];
+  function nativeLink() {
+    var GS = cap.Plugins && cap.Plugins.GqStore; if (!GS || !(GS.widgetSync || GS.carSync)) return;
+    var get = function (k) { try { return localStorage.getItem("gq2." + k) || ""; } catch (e) { return ""; } };
+    var quiet = function (p) { if (p && p.catch) p.catch(function () {}); };
+    var on = function (name, fn) { try { GS.addListener(name, fn); } catch (e) {} };
+    var reader = function (fn) { var a = window.GQApp; if (a && a.ready) a.ready.then(function () { fn(a); }); };
+    var ready = false, timer = 0;
     var send = function () {
-      try {
-        var pos = (localStorage.getItem("gq2.pos") || "").split(":"), r = localStorage.getItem("gq2.reciter") || "";
-        GS.carSync({ surah: +pos[0] || 0, ayah: +pos[1] || 0, reciter: r }).catch(function () {});
-      } catch (e) {}
+      clearTimeout(timer);
+      if (!GS.widgetSync) {   // an app version from before the widgets: only the car screen to tell
+        var p = get("pos").split(":"); quiet(GS.carSync({ surah: +p[0] || 0, ayah: +p[1] || 0, reciter: get("reciter") })); return;
+      }
+      var app = window.GQApp, L = window.GQL; if (!ready || !app || !L) return;
+      var st = app.state(), reciting = app.playing(), words = {}, voice = document.querySelector("#plReciter option:checked");
+      WORDS.forEach(function (k) { words[k] = L.t(k); });
+      quiet(GS.widgetSync({
+        pos: get("pos"), at: +get("posAt") || 0, playing: reciting, recited: reciting && !st.saved ? st.playingSurah + ":" + st.playingAyah : "",
+        speed: st.speed, repeat: st.repeat === 1, reciter: st.reciter, reciterName: st.reciter && voice ? voice.textContent.split(" · ")[0].split(" (")[0] : "",
+        words: words, rtl: !!L.rtl, arabicNames: ["ar", "fa", "ur"].indexOf(L.ui) >= 0, zero: L.native ? L.zero : 0,
+        translation: st.translation, translationRtl: st.translationRtl, saved: app.getBms(), auth: String(window.GQ_AUTH_URL || "")
+      }));
     };
-    addEventListener("gq:store", function (e) { var k = e && e.detail && e.detail.k; if (k === "pos" || k === "reciter") send(); });
-    document.addEventListener("pause", function () { send(); }, true);
-    document.addEventListener("play", function () { try { GS.carPause().catch(function () {}); } catch (e) {} }, true);   // the reader started: the car player yields
-    GS.addListener("carPlay", function () { var a = document.getElementById("audio"); if (a && !a.paused) a.pause(); });   // the car started: the reader yields
-    send();
+    var soon = function () { clearTimeout(timer); timer = setTimeout(send, 120); };
+    var pull = function () {
+      if (!GS.widgetState) { send(); return; }
+      reader(function (app) {
+        GS.widgetState().then(function (n) {
+          var saves = n.saves || {}, keys = Object.keys(saves), took = Promise.resolve(true);
+          if (keys.length) {   // verses saved or removed on a widget
+            var bm = app.getBms().filter(function (k) { return saves[k] !== false; });
+            keys.forEach(function (k) { if (saves[k] && bm.indexOf(k) < 0) bm.push(k); });
+            app.setBms(bm);
+            quiet(GS.widgetSaved({ saves: saves, saved: bm }));
+          }
+          var picked = n.chosen || {};   // speed or repeat picked on a widget or in the car: take it, or this page's own would replace it
+          if (picked.speed) app.control("speed", Math.round(picked.speed * 100) / 100);
+          if (picked.repeat !== undefined) app.control("verseRepeat", picked.repeat);
+          if (n.pos && n.at > (+get("posAt") || 0)) took = app.goTo(n.pos, { at: n.at, quiet: !!n.playing });
+          return took;
+        }).catch(function () {}).then(function () { ready = true; send(); });
+      });
+    };
+    addEventListener("gq:store", function (e) { var k = e && e.detail && e.detail.k; if (["pos", "reciter", "bm", "speed", "trs", "lang", "digits", "rdtr"].indexOf(k) >= 0) soon(); });
+    addEventListener("gq:audio", soon);
+    document.addEventListener("play", function () { if (GS.carPause) quiet(GS.carPause()); }, true);   // the reader started: the native player yields
+    document.addEventListener("pause", soon, true);
+    on("carPlay", function () { var a = window.GQApp; if (a && a.control) a.control("pause"); else { var el = document.getElementById("audio"); if (el && !el.paused) el.pause(); } });   // the native player started: the reader yields
+    on("widgetCommand", function (c) { reader(function (app) { app.control(c.command, c.value); soon(); }); });
+    on("nativePlace", function (p) { reader(function (app) { app.goTo(p.pos, { at: p.at, quiet: true }); }); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) pull(); else send(); });
+    var A = cap.Plugins.App;
+    if (A && A.addListener) A.addListener("appUrlOpen", function (e) {   // a widget was tapped: com.globalquran.app://open?ref=2:255&view=read&play=1&voices=1
+      if (String(e.url).indexOf(OPEN) !== 0) return;
+      var q = new URL(e.url).searchParams;
+      var go = function () { if (!window.GQApp) return setTimeout(go, 100); reader(function (app) { app.open(q.get("ref"), { read: q.get("view") === "read", play: q.get("play") === "1", voices: q.get("voices") === "1" }); }); };
+      go();
+    });
+    (function wait() { if (window.GQApp && window.GQApp.ready) pull(); else setTimeout(wait, 150); })();
   }
 
   /* ---------- iPhone / iPad: saved files on the device ---------- */

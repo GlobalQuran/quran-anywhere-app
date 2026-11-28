@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@android:id/background" android:background="@drawable/gqw_bg" android:padding="14dp">
+<TextView android:id="@+id/gqw_chip" android:layout_width="wrap_content" android:layout_height="32dp" android:textSize="13.5dp" android:textColor="@color/gqw_soft_text" android:maxLines="1" android:ellipsize="end" android:textAlignment="gravity" android:includeFontPadding="false" android:textStyle="bold" android:background="@drawable/gqw_pill" android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:text="Mishary Alafasy ›" android:layout_gravity="center_horizontal" android:maxWidth="260dp" />
+<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:id="@+id/gqw_art" android:layout_weight="1" android:layout_marginTop="4dp" android:layout_marginBottom="4dp">
+<ImageView android:id="@+id/gqw_rings" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/gqw_rings" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+<ImageView android:id="@+id/gqw_name" android:layout_width="match_parent" android:layout_height="match_parent" android:tint="@color/gqw_name" android:scaleType="fitCenter" android:importantForAccessibility="no" android:paddingStart="122dp" android:paddingEnd="122dp" android:paddingTop="34dp" android:paddingBottom="34dp" />
+</FrameLayout>
+<TextView android:id="@+id/gqw_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="17dp" android:textColor="@color/gqw_text" android:maxLines="1" android:ellipsize="end" android:textAlignment="gravity" android:includeFontPadding="false" android:textStyle="bold" android:gravity="center" android:text="Al-Baqara · 2:255" />
+<ProgressBar android:id="@+id/gqw_bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:progressDrawable="@drawable/gqw_progress" android:layout_marginTop="10dp" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layoutDirection="ltr" android:layout_marginTop="10dp">
+<TextView android:id="@+id/gqw_speed" android:layout_width="44dp" android:layout_height="38dp" android:textSize="13dp" android:textColor="@color/gqw_soft_text" android:maxLines="1" android:ellipsize="end" android:textAlignment="gravity" android:includeFontPadding="false" android:textStyle="bold" android:gravity="center" android:background="@drawable/gqw_pill" android:text="1×" />
+<FrameLayout android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+<ImageView android:id="@+id/gqw_prev" android:layout_width="44dp" android:layout_height="46dp" android:src="@drawable/gqw_ic_prev" android:padding="9dp" android:tint="@color/gqw_text" android:scaleType="fitCenter" />
+<ImageView android:id="@+id/gqw_play" android:layout_width="54dp" android:layout_height="54dp" android:src="@drawable/gqw_ic_play" android:padding="13dp" android:tint="@color/gqw_on_gold" android:scaleType="fitCenter" android:background="@drawable/gqw_round_gold" android:layout_marginStart="10dp" android:layout_marginEnd="10dp" />
+<ImageView android:id="@+id/gqw_next" android:layout_width="44dp" android:layout_height="46dp" android:src="@drawable/gqw_ic_next" android:padding="9dp" android:tint="@color/gqw_text" android:scaleType="fitCenter" />
+<FrameLayout android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+<FrameLayout android:layout_width="44dp" android:layout_height="38dp">
+<FrameLayout android:layout_gravity="center" android:layout_width="38dp" android:layout_height="38dp">
+<ImageView android:id="@+id/gqw_repeat" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/gqw_ic_repeat" android:padding="10dp" android:tint="@color/gqw_soft_text" android:scaleType="fitCenter" android:background="@drawable/gqw_round_soft" />
+<ImageView android:id="@+id/gqw_repeat_on" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/gqw_ic_repeat" android:padding="10dp" android:tint="@color/gqw_on_gold" android:scaleType="fitCenter" android:background="@drawable/gqw_round_gold" android:visibility="gone" />
+</FrameLayout>
+</FrameLayout>
+</LinearLayout>
+</LinearLayout>

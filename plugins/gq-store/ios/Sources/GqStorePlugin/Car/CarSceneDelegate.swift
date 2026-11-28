@@ -70,7 +70,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         var out: [CPGridButton] = []
         out.append(gridButton(continueTitle, CarArt.playTile(side: 160)) { [weak self] in
             guard let self else { return }
-            if !self.player.hasPlayed { self.start(surah: 1) } else if self.player.current != nil { self.player.resume(); self.showNowPlaying() } else { self.start(surah: last.surah, ayah: last.ayah) }
+            Task { @MainActor in await self.player.continuePlace(); self.showNowPlaying() }
         })
         let picks: [(Int, Int)] = [(1, 1), (36, 1), (55, 1), (18, 1), (67, 1)]
         for (s, a) in picks {
@@ -189,6 +189,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         let rep = CPNowPlayingImageButton(image: UIImage(systemName: "repeat.1") ?? UIImage()) { [weak self] button in
             guard let self else { return }
             self.player.repeatVerse.toggle()
+            GqShared.choose("repeat", self.player.repeatVerse)
             button.isSelected = self.player.repeatVerse
         }
         rep.isSelected = player.repeatVerse

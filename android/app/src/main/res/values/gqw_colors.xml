@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gqw_bg">#FBFBF7</color>
+    <color name="gqw_text">#1B2428</color>
+    <color name="gqw_mute">#47565A</color>
+    <color name="gqw_caption">#765A12</color>
+    <color name="gqw_name">#6F530C</color>
+    <color name="gqw_gold">#866E1F</color>
+    <color name="gqw_on_gold">#FFFFFF</color>
+    <color name="gqw_soft">#1FA58A3A</color>
+    <color name="gqw_soft_edge">#E3DCC4</color>
+    <color name="gqw_soft_text">#4A3A0C</color>
+    <color name="gqw_track">#E9E6DC</color>
+    <color name="gqw_ring1">#1A866E1F</color>
+    <color name="gqw_ring2">#2E866E1F</color>
+    <color name="gqw_ring3">#47866E1F</color>
+    <color name="gqw_frame1">#BF866E1F</color>
+    <color name="gqw_frame2">#66866E1F</color>
+</resources>

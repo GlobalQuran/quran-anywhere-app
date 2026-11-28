@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gqw_continue_label">Continue</string>
+    <string name="gqw_continue_desc">Pick up where you left off: read, or listen from your verse.</string>
+    <string name="gqw_player_label">Player</string>
+    <string name="gqw_player_desc">Play, pause and move through verses from the home screen.</string>
+    <string name="gqw_verse_label">The verse</string>
+    <string name="gqw_verse_desc">Your current verse with its translation.</string>
+</resources>
