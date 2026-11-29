@@ -3,7 +3,7 @@ import SwiftUI
 import AppIntents
 import UIKit
 
-/// Design C, "The verse": the verse you are on with its translation, on the app's paper with the double gold border.
+/// Design C, "The verse": the verse you are on with its translation, in a double gold border.
 /// The arrows show other verses without sound; it goes back to your place as soon as that moves. It is not a "verse of the day".
 struct GqVerseEntry: TimelineEntry {
     let date: Date
@@ -111,7 +111,7 @@ struct GqVerseView: View {
     }
 
     var body: some View {
-        GqFrame(paper: true) { look in
+        GqFrame { look in
             ZStack {
                 RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(look.gold.opacity(0.75), lineWidth: 1).padding(6)
                 RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(look.gold.opacity(0.40), lineWidth: 1).padding(9)

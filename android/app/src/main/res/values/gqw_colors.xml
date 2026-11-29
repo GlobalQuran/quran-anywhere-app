@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="gqw_bg">#FBFBF7</color>
-    <color name="gqw_text">#1B2428</color>
-    <color name="gqw_mute">#47565A</color>
-    <color name="gqw_caption">#765A12</color>
-    <color name="gqw_name">#6F530C</color>
-    <color name="gqw_gold">#866E1F</color>
-    <color name="gqw_on_gold">#FFFFFF</color>
-    <color name="gqw_soft">#1FA58A3A</color>
-    <color name="gqw_soft_edge">#E3DCC4</color>
-    <color name="gqw_soft_text">#4A3A0C</color>
-    <color name="gqw_track">#E9E6DC</color>
-    <color name="gqw_ring1">#1A866E1F</color>
-    <color name="gqw_ring2">#2E866E1F</color>
-    <color name="gqw_ring3">#47866E1F</color>
-    <color name="gqw_frame1">#BF866E1F</color>
-    <color name="gqw_frame2">#66866E1F</color>
+    <!-- The widgets are always the dark teal look, also on a phone set to light: do not add values-night or drawable-night copies. -->
+    <color name="gqw_bg">#1B2E34</color>
+    <color name="gqw_text">#EFE9D6</color>
+    <color name="gqw_mute">#B9C6C4</color>
+    <color name="gqw_caption">#D9BD62</color>
+    <color name="gqw_name">#F6E4A6</color>
+    <color name="gqw_gold">#DFC366</color>
+    <color name="gqw_on_gold">#15242B</color>
+    <color name="gqw_soft">#1AFFFFFF</color>
+    <color name="gqw_soft_edge">#80DFC366</color>
+    <color name="gqw_soft_text">#F6E4A6</color>
+    <color name="gqw_track">#29FFFFFF</color>
+    <color name="gqw_ring1">#1ADFC366</color>
+    <color name="gqw_ring2">#2EDFC366</color>
+    <color name="gqw_ring3">#47DFC366</color>
+    <color name="gqw_frame1">#BFDFC366</color>
+    <color name="gqw_frame2">#66DFC366</color>
 </resources>

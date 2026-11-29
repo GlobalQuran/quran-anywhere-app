@@ -57,15 +57,14 @@ struct GqProvider: TimelineProvider {
     }
 }
 
-/// The frame shared by every widget: the reader's writing direction and the phone's light or dark.
+/// The frame shared by every widget: the reader's writing direction and the teal look, dark even on a phone set to light.
 struct GqFrame<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    var paper = false
     @ViewBuilder let content: (GqLook) -> Content
     var body: some View {
-        let look = GqLook(dark: scheme == .dark)
+        let look = GqLook()
         content(look)
             .environment(\.layoutDirection, GqShared.rtl ? .rightToLeft : .leftToRight)
+            .environment(\.colorScheme, .dark)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .containerBackground(for: .widget) { look.teal }
     }

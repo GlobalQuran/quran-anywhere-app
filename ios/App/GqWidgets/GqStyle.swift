@@ -3,25 +3,21 @@ import WidgetKit
 import UIKit
 import CoreText
 
-/// The widgets' look (approved designs A, B, C): the app's paper and gold by day, the brand teal of the Listen view by night.
+/// The widgets' look (approved designs A, B, C): the brand teal of the Listen view with gold, whatever the phone's light or dark setting.
 struct GqLook {
-    let dark: Bool
-    var text: Color { dark ? Color(hex: 0xEFE9D6) : Color(hex: 0x1B2428) }
-    var mute: Color { dark ? Color(hex: 0xB9C6C4) : Color(hex: 0x47565A) }
-    var caption: Color { dark ? Color(hex: 0xD9BD62) : Color(hex: 0x765A12) }
-    var name: Color { dark ? Color(hex: 0xF6E4A6) : Color(hex: 0x6F530C) }
-    var gold: Color { dark ? Color(hex: 0xDFC366) : Color(hex: 0x866E1F) }
-    var onGold: Color { dark ? Color(hex: 0x15242B) : .white }
-    var soft: Color { dark ? Color.white.opacity(0.10) : Color(hex: 0xA58A3A).opacity(0.12) }
-    var softEdge: Color { dark ? Color(hex: 0xDFC366).opacity(0.5) : Color(hex: 0xE3DCC4) }
-    var softText: Color { dark ? Color(hex: 0xF6E4A6) : Color(hex: 0x4A3A0C) }
-    var track: Color { dark ? Color.white.opacity(0.16) : Color(hex: 0xE9E6DC) }
-    static let paper = Color(hex: 0xFBFBF7)
+    let text = Color(hex: 0xEFE9D6)
+    let mute = Color(hex: 0xB9C6C4)
+    let caption = Color(hex: 0xD9BD62)
+    let name = Color(hex: 0xF6E4A6)
+    let gold = Color(hex: 0xDFC366)
+    let onGold = Color(hex: 0x15242B)
+    let soft = Color.white.opacity(0.10)
+    let softEdge = Color(hex: 0xDFC366).opacity(0.5)
+    let softText = Color(hex: 0xF6E4A6)
+    let track = Color.white.opacity(0.16)
 
-    @ViewBuilder var teal: some View {
-        if dark {
-            RadialGradient(colors: [Color(hex: 0x2F4A50), Color(hex: 0x15242B)], center: UnitPoint(x: 0.4, y: 0.4), startRadius: 0, endRadius: 260)
-        } else { GqLook.paper }
+    var teal: some View {
+        RadialGradient(colors: [Color(hex: 0x2F4A50), Color(hex: 0x15242B)], center: UnitPoint(x: 0.4, y: 0.4), startRadius: 0, endRadius: 260)
     }
 }
 

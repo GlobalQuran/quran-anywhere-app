@@ -21,7 +21,7 @@ import java.util.Locale;
 
 /**
  * Widgets cannot use the app's fonts, so the calligraphic surah names and the Quran text are drawn here as white pictures;
- * the layouts tint them, which lets the phone's light or dark apply by itself.
+ * the layouts tint them with the widget colours.
  */
 final class GqDraw {
     private GqDraw() { }

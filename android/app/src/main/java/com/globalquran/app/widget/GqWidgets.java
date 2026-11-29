@@ -23,7 +23,7 @@ import java.util.Locale;
 
 /**
  * Draws the home screen widgets (approved designs A "Continue", B "Player", C "The verse") from what the app shares (GqShared).
- * Each size has its own layout; the layout follows the widget's size, the reader's language and writing direction, and the phone's light or dark.
+ * Each size has its own layout; the layout follows the widget's size, the reader's language and writing direction. The look is always the dark teal.
  */
 public final class GqWidgets {
     private GqWidgets() { }

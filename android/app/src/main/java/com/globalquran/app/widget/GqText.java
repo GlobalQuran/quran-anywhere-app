@@ -25,6 +25,10 @@ import java.util.Iterator;
 final class GqText {
     private GqText() { }
 
+    /** Saved text is asked for again after a week, so a correction to the published text reaches the widgets. If that fails, the saved copy
+     *  stays in use and the next try is a day later. */
+    private static final long DAY = 24L * 3600 * 1000, WEEK = 7 * DAY;
+
     static final class Verse {
         final String arabic, translation;
         Verse(String a, String t) { arabic = a; translation = t; }
@@ -45,17 +49,39 @@ final class GqText {
         int count = CarCatalog.surah(c, surah).c;
         File dir = new File(c.getFilesDir(), "gq-widget-text");
         File file = new File(dir, safe + "-" + surah + ".json");
+        String[] saved = null;
         if (file.exists()) {
             try (InputStream in = new FileInputStream(file)) {
                 JSONArray a = new JSONArray(read(in));
-                if (a.length() == count) { String[] out = new String[count]; for (int i = 0; i < count; i++) out[i] = a.getString(i); return out; }
+                if (a.length() == count) { String[] out = new String[count]; for (int i = 0; i < count; i++) out[i] = a.getString(i); saved = out; }
             } catch (Exception ignored) { }
         }
+        long age = System.currentTimeMillis() - file.lastModified();
+        if (saved != null && age >= 0 && age < WEEK) return saved;
+        String[] fresh = download(safe, surah, count, saved == null);
+        if (fresh == null) {
+            if (saved != null) file.setLastModified(System.currentTimeMillis() - WEEK + DAY);
+            return saved;
+        }
+        JSONArray keep = new JSONArray();
+        for (String s : fresh) keep.put(s);
+        File part = new File(dir, file.getName() + ".part");   // written aside first: a half written file must not replace a good one
+        if (dir.isDirectory() || dir.mkdirs()) {
+            try (FileOutputStream o = new FileOutputStream(part)) { o.write(keep.toString().getBytes(StandardCharsets.UTF_8)); }
+            catch (java.io.IOException e) { part.delete(); return fresh; }
+            if (!part.renameTo(file)) part.delete();
+        }
+        return fresh;
+    }
+
+    /** A whole surah from the API, or null unless every verse arrived. With a saved copy to show, the widget is not kept waiting. */
+    private static String[] download(String safe, int surah, int count, boolean nothingSaved) {
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(CarApi.BASE + "/v1/surah/" + surah + "/" + safe).openConnection();
             CarApi.sign(h);
-            h.setConnectTimeout(8000); h.setReadTimeout(12000);
+            h.setUseCaches(false);
+            h.setConnectTimeout(nothingSaved ? 8000 : 4000); h.setReadTimeout(nothingSaved ? 12000 : 4000);
             if (h.getResponseCode() != 200) return null;
             String[] out = new String[count];
             try (InputStream in = h.getInputStream()) {
@@ -66,9 +92,7 @@ final class GqText {
                     if (n >= 1 && n <= count) out[n - 1] = v.getString("verse").trim();
                 }
             }
-            JSONArray keep = new JSONArray();
-            for (String s : out) { if (s == null || s.isEmpty()) return null; keep.put(s); }
-            if (dir.isDirectory() || dir.mkdirs()) try (FileOutputStream o = new FileOutputStream(file)) { o.write(keep.toString().getBytes(StandardCharsets.UTF_8)); }
+            for (String s : out) if (s == null || s.isEmpty()) return null;
             return out;
         } catch (Exception e) {
             return null;
