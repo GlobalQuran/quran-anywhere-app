@@ -225,11 +225,7 @@ final class CarPlayer: NSObject {
         rc.togglePlayPauseCommand.addTarget { [weak self] _ in Task { @MainActor in self?.toggle() }; return .success }
         rc.nextTrackCommand.addTarget { [weak self] _ in Task { @MainActor in self?.next() }; return .success }
         rc.previousTrackCommand.addTarget { [weak self] _ in Task { @MainActor in self?.previous() }; return .success }
-        rc.changePlaybackRateCommand.supportedPlaybackRates = [0.75, 1, 1.25, 1.5]
-        rc.changePlaybackRateCommand.addTarget { [weak self] e in
-            if let r = (e as? MPChangePlaybackRateCommandEvent)?.playbackRate { Task { @MainActor in self?.setRate(r) } }
-            return .success
-        }
+        rc.changePlaybackRateCommand.isEnabled = false   // no speed control in the car or on the lock screen; the app's own speed setting applies
     }
 
     private func activateSession() {

@@ -12,7 +12,6 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -26,14 +25,11 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.session.CommandButton;
 import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService;
 import androidx.media3.session.MediaSession;
-import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionError;
-import androidx.media3.session.SessionResult;
 
 import com.globalquran.app.MainActivity;
 import com.globalquran.app.R;
@@ -63,8 +59,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class GqCarService extends MediaLibraryService {
     private static final String ROOT = "root", HOME = "home", SURAHS = "surahs", JUZ = "juz", RECITERS = "reciters";
-    private static final SessionCommand CMD_SPEED = new SessionCommand("gq.speed", Bundle.EMPTY);
-    private static final float[] SPEEDS = {1f, 1.25f, 1.5f, 0.75f};
     public static final String WIDGET_TOGGLE = "gq.widget.TOGGLE", WIDGET_PLAY = "gq.widget.PLAY", WIDGET_NEXT = "gq.widget.NEXT", WIDGET_PREVIOUS = "gq.widget.PREVIOUS";
     /** The running service (one process), so the reader and the widgets can reach the player. Used on the main thread only. */
     private static GqCarService running;
@@ -84,7 +78,6 @@ public class GqCarService extends MediaLibraryService {
                 .build();
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         session = new MediaLibrarySession.Builder(this, new SurahProgressPlayer(player), new Callback()).setSessionActivity(open).build();
-        session.setCustomLayout(ImmutableList.of(speedButton()));
         player.addListener(new Player.Listener() {
             @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) { if (player.getPlayWhenReady()) remember(item); }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { if (playWhenReady) started(); else paused(); }
@@ -498,29 +491,11 @@ public class GqCarService extends MediaLibraryService {
         return best;
     }
 
-    private CommandButton speedButton() {
-        return new CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_car_speed)
-                .setDisplayName("Speed").setSessionCommand(CMD_SPEED).build();
-    }
-
     // ---------- the session's callback ----------
     private final class Callback implements MediaLibrarySession.Callback {
         @NonNull @Override public MediaSession.ConnectionResult onConnect(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo controller) {
-            androidx.media3.session.SessionCommands cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(CMD_SPEED).build();
-            return new MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailableSessionCommands(cmds).setCustomLayout(ImmutableList.of(speedButton())).build();
-        }
-
-        @NonNull @Override public ListenableFuture<SessionResult> onCustomCommand(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c, @NonNull SessionCommand cmd, @NonNull Bundle args) {
-            if (cmd.customAction.equals(CMD_SPEED.customAction)) {
-                float cur = player.getPlaybackParameters().speed; int i = 0;
-                for (int k = 0; k < SPEEDS.length; k++) if (Math.abs(SPEEDS[k] - cur) < 0.01f) i = k;
-                player.setPlaybackSpeed(SPEEDS[(i + 1) % SPEEDS.length]);
-                GqShared.setSpeed(GqCarService.this, SPEEDS[(i + 1) % SPEEDS.length]);
-                GqShared.choose(GqCarService.this, "speed", SPEEDS[(i + 1) % SPEEDS.length]);
-                GqWidgets.update(GqCarService.this);
-                return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
-            }
-            return Futures.immediateFuture(new SessionResult(SessionError.ERROR_NOT_SUPPORTED));
+            // no custom buttons: the speed button showed as a meter that seemed to do nothing and pushed Next off the car's bar (user, 9 Dec 2026); the app's speed setting still applies
+            return new MediaSession.ConnectionResult.AcceptedResultBuilder(s).build();
         }
 
         @NonNull @Override public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b, @Nullable LibraryParams params) {

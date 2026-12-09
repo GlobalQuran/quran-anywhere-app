@@ -184,7 +184,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         }
     }
 
-    // MARK: Now Playing buttons (repeat verse, speed, reciter)
+    // MARK: Now Playing buttons (repeat verse, reciter). No speed button: in the car it changed the speed with no visible sign (user, 9 Dec 2026); the speed set in the app still applies
     private func refreshNowPlayingButtons() {
         let rep = CPNowPlayingImageButton(image: UIImage(systemName: "repeat.1") ?? UIImage()) { [weak self] button in
             guard let self else { return }
@@ -193,12 +193,6 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
             button.isSelected = self.player.repeatVerse
         }
         rep.isSelected = player.repeatVerse
-        let rate = CPNowPlayingPlaybackRateButton { [weak self] _ in
-            guard let self else { return }
-            let steps: [Float] = [1, 1.25, 1.5, 0.75]
-            let i = steps.firstIndex(of: self.player.rate) ?? 0
-            self.player.setRate(steps[(i + 1) % steps.count])
-        }
         let rec = CPNowPlayingImageButton(image: UIImage(systemName: "mic.fill") ?? UIImage()) { [weak self] _ in
             guard let self else { return }
             let list = CPListTemplate(title: "Reciter", sections: [CPListSection(items: [CPListItem(text: "Loading…", detailText: nil)])])
@@ -209,7 +203,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
                 list.updateSections([CPListSection(items: Array(items.prefix(max(12, CPListTemplate.maximumItemCount))))])
             }
         }
-        CPNowPlayingTemplate.shared.updateNowPlayingButtons([rep, rate, rec])
+        CPNowPlayingTemplate.shared.updateNowPlayingButtons([rep, rec])
     }
 
     // MARK: Up Next
