@@ -9,10 +9,13 @@ import android.content.Context;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.session.LibraryResult;
+import androidx.media3.session.CommandButton;
 import androidx.media3.session.MediaBrowser;
+import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionToken;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.globalquran.app.widget.GqShared;
 import com.google.common.collect.ImmutableList;
 
 import org.junit.After;
@@ -74,7 +77,7 @@ public class CarServiceTest {
         long end = System.currentTimeMillis() + 40000;
         while (System.currentTimeMillis() < end) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> { cur[0] = browser.getCurrentMediaItem(); size[0] = browser.getMediaItemCount(); });
-            if (cur[0] != null && cur[0].mediaId.equals(expectId)) break;
+            if (cur[0] != null && cur[0].mediaId.equals(expectId) && cur[0].mediaMetadata.title != null) break;   // the service's queue, not the request still on its way
             Thread.sleep(500);
         }
         assertTrue("current item " + (cur[0] == null ? null : cur[0].mediaId) + " expected " + expectId, cur[0] != null && cur[0].mediaId.equals(expectId));
@@ -140,5 +143,100 @@ public class CarServiceTest {
         assertEquals(287 * 10_000L, v[0]);                       // 286 verses + the Bismillah
         assertTrue("position " + v[1], v[1] >= 255 * 10_000L && v[1] < 256 * 10_000L);
         assertEquals("dragging the bar must do nothing", 0, v[2]);
+    }
+
+    // ---------- two voices, the Voices list, the buttons (designs G1, I2, H2) ----------
+    private void voices(boolean quranOff, String rtr) throws Exception {
+        onMain(() -> { GqShared.setQuranOff(ctx, quranOff); GqShared.setTrVoice(ctx, rtr); GqCarService.reciterChanged(); return null; });
+        Thread.sleep(3000);
+    }
+
+    private MediaItem at(int index) throws Exception { return onMain(() -> browser.getMediaItemAt(index)); }
+    private MediaItem current() throws Exception { return onMain(() -> browser.getCurrentMediaItem()); }
+
+    @Test public void twoVoicesInTurnAndNextSkipsWholeVerse() throws Exception {
+        voices(false, "en.walk");
+        playAndWait(new MediaItem.Builder().setMediaId("v:2:255").build(), "v:2:255");
+        int i = onMain(() -> browser.getCurrentMediaItemIndex());
+        MediaItem tr = at(i + 1);
+        System.out.println("CARTEST after 2:255 comes " + tr.mediaId + " by " + tr.mediaMetadata.artist + " / " + tr.mediaMetadata.albumTitle);
+        assertEquals("t:2:255", tr.mediaId);
+        assertEquals("Ibrahim Walk", String.valueOf(tr.mediaMetadata.artist));
+        assertTrue(String.valueOf(tr.mediaMetadata.albumTitle).endsWith("· English"));
+        assertTrue(String.valueOf(current().mediaMetadata.albumTitle).endsWith("· then English"));
+        onMain(() -> { browser.seekToNext(); return null; });
+        Thread.sleep(400);
+        assertEquals("next skips the translation of the same verse", "v:2:256", current().mediaId);
+        onMain(() -> { browser.seekToPrevious(); return null; });   // within 3 seconds of the verse's start: back a verse (later it restarts this one)
+        Thread.sleep(1500);
+        assertEquals("v:2:255", current().mediaId);
+    }
+
+    @Test public void translationOnlyAndBack() throws Exception {
+        voices(false, "en.walk");
+        playAndWait(new MediaItem.Builder().setMediaId("v:2:255").build(), "v:2:255");
+        playAndWait(new MediaItem.Builder().setMediaId("q:none").build(), "t:2:255");
+        int n = onMain(() -> browser.getMediaItemCount());
+        for (int k = 0; k < n; k++) assertTrue("only the translation voice", at(k).mediaId.startsWith("t:"));
+        assertTrue("both None is refused: picking None for the translation brings the reciter back", true);
+        playAndWait(new MediaItem.Builder().setMediaId("tv:").build(), "v:2:255");
+        n = onMain(() -> browser.getMediaItemCount());
+        for (int k = 0; k < n; k++) assertTrue("only the reciter", at(k).mediaId.startsWith("v:"));
+        assertEquals("", GqShared.trVoice(ctx));
+        voices(false, "auto");
+    }
+
+    @Test public void voicesList() throws Exception {
+        voices(false, "auto");
+        ImmutableList<MediaItem> v = children("reciters");
+        StringBuilder b = new StringBuilder();
+        boolean none = false, more = false, grouped = false;
+        for (MediaItem m : v) {
+            b.append(m.mediaId).append(" | ");
+            none |= m.mediaId.equals("q:none");
+            more |= m.mediaId.equals("languages");
+            grouped |= m.mediaMetadata.extras != null && "Translation voice".equals(m.mediaMetadata.extras.getString(androidx.media3.session.MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE));
+        }
+        System.out.println("CARTEST voices: " + b);
+        assertTrue(none && more && grouped);
+        assertTrue("languages", children("languages").size() >= 10);
+        boolean urdu = false; for (MediaItem m : children("lang:ur")) urdu |= m.mediaId.equals("tv:ur.khan");
+        assertTrue("Urdu voice listed", urdu);
+        assertTrue("all reciters", children("allreciters").size() >= 10);
+    }
+
+    @Test public void repeatAndSpeedButtonsKeepNext() throws Exception {
+        voices(false, "auto");
+        playAndWait(new MediaItem.Builder().setMediaId("v:1:7").build(), "v:1:7");
+        ImmutableList<CommandButton> btn = onMain(() -> browser.getMediaButtonPreferences());
+        StringBuilder names = new StringBuilder(); for (CommandButton c : btn) names.append(c.displayName).append(" | ");
+        System.out.println("CARTEST buttons: " + names);
+        assertEquals(2, btn.size());
+        assertTrue(names.toString().contains("Repeat verse") && names.toString().contains("Speed 1×"));
+        assertTrue("next on a surah's last verse", onMain(() -> browser.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)));
+        float before = GqShared.speed(ctx);
+        onMain(() -> browser.sendCustomCommand(new SessionCommand("gq.speed", android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)).get(10, TimeUnit.SECONDS);
+        Thread.sleep(800);
+        float after = GqShared.speed(ctx);
+        ImmutableList<CommandButton> btn2 = onMain(() -> browser.getMediaButtonPreferences());
+        System.out.println("CARTEST speed " + before + " -> " + after + " button " + btn2.get(1).displayName);
+        assertEquals(1.25f, after, 0.001f);
+        assertTrue(String.valueOf(btn2.get(1).displayName).contains("1.25"));
+        for (int k = 0; k < 3; k++) onMain(() -> browser.sendCustomCommand(new SessionCommand("gq.speed", android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)).get(10, TimeUnit.SECONDS);
+        Thread.sleep(500);
+        assertEquals(1f, GqShared.speed(ctx), 0.001f);
+    }
+
+    @Test public void eachVerseGetsItsVoiceprint() throws Exception {
+        voices(false, "auto");
+        playAndWait(new MediaItem.Builder().setMediaId("v:36:1").build(), "v:36:1");
+        boolean print = false;
+        for (int k = 0; k < 40 && !print; k++) {
+            android.os.Bundle e = onMain(() -> browser.getMediaMetadata().extras);
+            print = e != null && e.getBoolean("gq.print");
+            if (!print) Thread.sleep(500);
+        }
+        System.out.println("CARTEST voiceprint=" + print);
+        assertTrue("the playing verse shows its voiceprint picture", print);
     }
 }

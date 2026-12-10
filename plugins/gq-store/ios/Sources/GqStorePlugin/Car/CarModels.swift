@@ -32,10 +32,18 @@ struct CarSurah: Decodable, Hashable {
 }
 private struct CarSurahFile: Decodable { let surahs: [CarSurah] }
 
+/// A voice: a Quran reciter (lang "ar") or a translation voice (any other language, read after the Arabic of each verse).
 struct CarReciter: Hashable {
     let id: String
     let name: String
     let kbs: String
+    var lang: String = "ar"
+    /// The API's usual voice for its language (en.walk for English).
+    var usual: Bool = false
+
+    /// "English", "Urdu"… in English (the car screen is in English).
+    var language: String { CarReciter.languageName(lang) }
+    static func languageName(_ code: String) -> String { Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code.uppercased() }
 }
 
 enum CarCatalog {

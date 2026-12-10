@@ -276,6 +276,7 @@
   function nativeLink() {
     var GS = cap.Plugins && cap.Plugins.GqStore; if (!GS || !(GS.widgetSync || GS.carSync)) return;
     var get = function (k) { try { return localStorage.getItem("gq2." + k) || ""; } catch (e) { return ""; } };
+    var raw = function (k) { try { return localStorage.getItem("gq2." + k); } catch (e) { return null; } };   // null = never set
     var quiet = function (p) { if (p && p.catch) p.catch(function () {}); };
     var on = function (name, fn) { try { GS.addListener(name, fn); } catch (e) {} };
     var reader = function (fn) { var a = window.GQApp; if (a && a.ready) a.ready.then(function () { fn(a); }); };
@@ -290,7 +291,7 @@
       WORDS.forEach(function (k) { words[k] = L.t(k); });
       quiet(GS.widgetSync({
         pos: get("pos"), at: +get("posAt") || 0, playing: reciting, recited: reciting && !st.saved ? st.playingSurah + ":" + st.playingAyah : "",
-        speed: st.speed, repeat: st.repeat === 1, reciter: st.reciter, reciterName: st.reciter && voice ? voice.textContent.split(" · ")[0].split(" (")[0] : "",
+        speed: st.speed, repeat: st.repeat === 1, reciter: st.reciter, rtr: raw("rtr") === null ? "auto" : raw("rtr"), reciterName: st.reciter && voice ? voice.textContent.split(" · ")[0].split(" (")[0] : "",
         words: words, rtl: !!L.rtl, arabicNames: ["ar", "fa", "ur"].indexOf(L.ui) >= 0, zero: L.native ? L.zero : 0,
         translation: st.translation, translationRtl: st.translationRtl, saved: app.getBms(), auth: String(window.GQ_AUTH_URL || "")
       }));
@@ -310,12 +311,13 @@
           var picked = n.chosen || {};   // speed or repeat picked on a widget or in the car: take it, or this page's own would replace it
           if (picked.speed) app.control("speed", Math.round(picked.speed * 100) / 100);
           if (picked.repeat !== undefined) app.control("verseRepeat", picked.repeat);
+          if (picked.voices) app.control("voices", picked.voices);   // the Quran reciter and translation voice picked in the car
           if (n.pos && n.at > (+get("posAt") || 0)) took = app.goTo(n.pos, { at: n.at, quiet: !!n.playing });
           return took;
         }).catch(function () {}).then(function () { ready = true; send(); });
       });
     };
-    addEventListener("gq:store", function (e) { var k = e && e.detail && e.detail.k; if (["pos", "reciter", "bm", "speed", "trs", "lang", "digits", "rdtr"].indexOf(k) >= 0) soon(); });
+    addEventListener("gq:store", function (e) { var k = e && e.detail && e.detail.k; if (["pos", "reciter", "rtr", "bm", "speed", "trs", "lang", "digits", "rdtr"].indexOf(k) >= 0) soon(); });
     addEventListener("gq:audio", soon);
     document.addEventListener("play", function () { if (GS.carPause) quiet(GS.carPause()); }, true);   // the reader started: the native player yields
     document.addEventListener("pause", soon, true);

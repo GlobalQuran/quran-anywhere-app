@@ -105,4 +105,88 @@ enum CarArt {
             UIColor(red: 0.063, green: 0.094, blue: 0.102, alpha: 1).setFill(); tri.fill()
         }
     }
+
+    // MARK: the picture moving with the voice (design H1)
+    /// One frame of the Ripples look: a halo that swells with the voice, rings of light leaving the centre, and a ring of sixteen soft lobes
+    /// around the name that follows the voice's waveform (as `lsBgRipples` in the reader's app.js). `time` in seconds of recitation.
+    static func ripples(surah n: Int, amp: CGFloat, time: Double, wave: [Float], side: CGFloat = 480) -> UIImage {
+        let size = CGSize(width: side, height: side)
+        return UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { r in
+            let ctx = r.cgContext
+            background(ctx, size)
+            let c = CGPoint(x: side / 2, y: side * 0.49), R = side * 0.5
+            // the halo
+            let hal = 0.13 + amp * 0.3
+            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [gold.withAlphaComponent(hal).cgColor, gold.withAlphaComponent(0.045 + amp * 0.05).cgColor, gold.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 0.45, 1]) {
+                ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: R * (1.05 + amp * 0.25), options: [])
+            }
+            // rings of light spreading outward
+            ctx.setLineCap(.round); ctx.setLineJoin(.round)
+            for k in 0..<6 {
+                let f = CGFloat((time * 0.16 + Double(k) / 6).truncatingRemainder(dividingBy: 1))
+                let rad = R * 0.3 + f * R * 0.95 * (1 + amp * 0.12)
+                let a = pow(1 - f, 1.3) * 0.42 * (0.6 + amp * 1.1)
+                ctx.setStrokeColor(gold.withAlphaComponent(min(1, a)).cgColor)
+                ctx.setLineWidth((1.4 + (1 - f) * 1.8) * side / 360)
+                ctx.strokeEllipse(in: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2))
+            }
+            // the ring that follows the voice
+            let N = 128, base = R * (0.62 + 0.02 * CGFloat(sin(time * 1.2)))
+            let live = wave.contains { abs($0) > 0.0005 }
+            for pass in 0..<2 {
+                let path = CGMutablePath()
+                for i in 0...N {
+                    let t = Double(i % N) / Double(N), a = t * .pi * 2 - .pi / 2
+                    let s: CGFloat = live ? CGFloat(wave[min(wave.count - 1, Int(t * Double(wave.count - 1)))]) * 2.2
+                        : CGFloat(sin(t * .pi * 16 + time * 3)) * 0.12 * (0.4 + amp) + CGFloat(sin(t * .pi * 32 - time * 2)) * 0.06 * amp
+                    let rr = base * (1 + CGFloat(pass) * 0.1) + s * R * (0.2 - CGFloat(pass) * 0.07) * (0.5 + amp)
+                    let p = CGPoint(x: c.x + CGFloat(cos(a)) * rr, y: c.y + CGFloat(sin(a)) * rr)
+                    i == 0 ? path.move(to: p) : path.addLine(to: p)
+                }
+                path.closeSubpath()
+                ctx.addPath(path)
+                ctx.setLineWidth((pass == 0 ? 2.4 : 1.2) * side / 360)
+                ctx.setStrokeColor((pass == 0 ? goldPale : gold).withAlphaComponent(min(1, 0.55 * (pass == 0 ? 1 : 0.55) * (0.6 + amp * 0.9))).cgColor)
+                ctx.strokePath()
+            }
+            drawName(n, in: CGRect(x: 0, y: side * 0.25, width: side, height: side * 0.48), size: side * 0.26, color: goldPale)
+        }
+    }
+
+    // MARK: Now Playing button pictures
+    /// The speed button shows the speed itself ("1.25×"), so a tap visibly does something.
+    static func speedLabel(_ rate: Float) -> UIImage {
+        let text = (rate == 1 ? "1" : String(format: "%g", rate)) + "×"
+        let side: CGFloat = 60
+        let img = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+            var size: CGFloat = 26
+            var a = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: size, weight: .bold)])
+            while a.size().width > side - 4, size > 10 { size -= 1; a = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: size, weight: .bold)]) }
+            let s = a.size()
+            a.draw(at: CGPoint(x: (side - s.width) / 2, y: (side - s.height) / 2))
+        }
+        return img.withRenderingMode(.alwaysTemplate)
+    }
+
+    /// Voices: two speech bubbles, Arabic and English (design I3 B), instead of a microphone, which reads as recording.
+    static func voicesIcon(side: CGFloat = 60) -> UIImage {
+        let img = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { r in
+            let k = side / 24, ctx = r.cgContext
+            ctx.setStrokeColor(UIColor.black.cgColor); ctx.setLineWidth(1.7 * k); ctx.setLineJoin(.round); ctx.setLineCap(.round)
+            let a = CGMutablePath()
+            a.move(to: CGPoint(x: 3 * k, y: 4 * k)); a.addLine(to: CGPoint(x: 14 * k, y: 4 * k)); a.addLine(to: CGPoint(x: 14 * k, y: 12 * k))
+            a.addLine(to: CGPoint(x: 8.5 * k, y: 12 * k)); a.addLine(to: CGPoint(x: 5 * k, y: 15 * k)); a.addLine(to: CGPoint(x: 5 * k, y: 12 * k))
+            a.addLine(to: CGPoint(x: 3 * k, y: 12 * k)); a.closeSubpath()
+            let b = CGMutablePath()
+            b.move(to: CGPoint(x: 16.5 * k, y: 9 * k)); b.addLine(to: CGPoint(x: 21 * k, y: 9 * k)); b.addLine(to: CGPoint(x: 21 * k, y: 17 * k))
+            b.addLine(to: CGPoint(x: 19 * k, y: 17 * k)); b.addLine(to: CGPoint(x: 19 * k, y: 20 * k)); b.addLine(to: CGPoint(x: 15.5 * k, y: 17 * k))
+            b.addLine(to: CGPoint(x: 10 * k, y: 17 * k)); b.addLine(to: CGPoint(x: 10 * k, y: 14 * k))
+            ctx.addPath(a); ctx.addPath(b); ctx.strokePath()
+            let ar = NSAttributedString(string: "ع", attributes: [.font: UIFont.systemFont(ofSize: 7.5 * k, weight: .bold), .foregroundColor: UIColor.black])
+            let s1 = ar.size(); ar.draw(at: CGPoint(x: 8.5 * k - s1.width / 2, y: 8 * k - s1.height / 2))
+            let en = NSAttributedString(string: "A", attributes: [.font: UIFont.systemFont(ofSize: 6.5 * k, weight: .heavy), .foregroundColor: UIColor.black])
+            let s2 = en.size(); en.draw(at: CGPoint(x: 16.5 * k - s2.width / 2, y: 13.4 * k - s2.height / 2))
+        }
+        return img.withRenderingMode(.alwaysTemplate)
+    }
 }

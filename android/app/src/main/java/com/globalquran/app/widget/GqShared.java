@@ -72,19 +72,34 @@ public final class GqShared {
     /** Speed or repeat picked on a widget or in the car, waiting for the reader to take it (else its next sync would put its own back). */
     public static void choose(Context c, String what, Object value) {
         SharedPreferences.Editor e = prefs(c).edit();
-        if (value instanceof Boolean) e.putBoolean("chosen." + what, (Boolean) value); else e.putFloat("chosen." + what, ((Number) value).floatValue());
+        if (value instanceof Boolean) e.putBoolean("chosen." + what, (Boolean) value);
+        else if (value instanceof String) e.putString("chosen." + what, (String) value);
+        else e.putFloat("chosen." + what, ((Number) value).floatValue());
         e.apply();
+    }
+    /** The Quran reciter ("" = none) and translation voice ("" = none) picked in the car, for the reader to take. */
+    public static void chooseVoices(Context c, String reciter, String rtr) {
+        prefs(c).edit().putString("chosen.reciter", reciter).putString("chosen.rtr", rtr).apply();
     }
     public static JSONObject takeChosen(Context c) {
         SharedPreferences p = prefs(c); JSONObject out = new JSONObject(); SharedPreferences.Editor e = p.edit();
         try {
             if (p.contains("chosen.speed")) out.put("speed", p.getFloat("chosen.speed", 1f));
             if (p.contains("chosen.repeat")) out.put("repeat", p.getBoolean("chosen.repeat", false));
+            if (p.contains("chosen.rtr")) out.put("voices", new JSONObject().put("reciter", p.getString("chosen.reciter", "")).put("rtr", p.getString("chosen.rtr", "")));
         } catch (org.json.JSONException ignored) { }
-        e.remove("chosen.speed").remove("chosen.repeat").apply();
+        e.remove("chosen.speed").remove("chosen.repeat").remove("chosen.reciter").remove("chosen.rtr").apply();
         return out;
     }
     public static void setRepeat(Context c, boolean on) { prefs(c).edit().putBoolean("repeat", on).apply(); }
+    /** No Quran reciter: translation only (the reader's reciter is ""; `reciter` keeps the last one chosen). */
+    public static boolean quranOff(Context c) { return prefs(c).getBoolean("quranOff", false); }
+    public static void setQuranOff(Context c, boolean off) { prefs(c).edit().putBoolean("quranOff", off).apply(); }
+    /** The translation voice as the reader keeps it (gq2.rtr): "auto", "" (none) or a voice id; null until the reader has said. */
+    @androidx.annotation.Nullable public static String trVoice(Context c) { return prefs(c).getString("rtr", null); }
+    public static void setTrVoice(Context c, String v) { prefs(c).edit().putString("rtr", v).apply(); }
+    /** The reader has said which translation it shows (else `translation` is only the default). */
+    public static boolean translationSet(Context c) { return prefs(c).contains("tr"); }
 
     /** When a widget's Play found no connection (0 = it did not). */
     public static long offlineAt(Context c) { return prefs(c).getLong("offlineAt", 0); }

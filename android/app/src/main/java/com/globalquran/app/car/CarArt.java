@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -55,5 +56,51 @@ final class CarArt {
         byte[] out = bo.toByteArray();
         cache.put(surah, out);
         return out;
+    }
+
+    /** The picture of one verse (design H2): the surah's name inside a ring of sixteen soft lobes drawn from the verse's own recitation
+     *  (CarVoiceprint: loud passages make tall lobes, pauses quiet ones), on the rings of light. A still picture: Android Auto allows no animation. */
+    static byte[] voiceprint(Context ctx, int surah, float[] env) {
+        int s = 320;
+        Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bm);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new RadialGradient(s / 2f, s * 0.42f, s * 0.75f, new int[]{0xFF2F4A50, 0xFF152429}, new float[]{0f, 0.72f}, Shader.TileMode.CLAMP));
+        cv.drawRect(0, 0, s, s, p);
+        float cx = s / 2f, cy = s * 0.49f, R = s * 0.5f;
+        p.setShader(new RadialGradient(cx, cy, R * 1.1f, new int[]{0x33DFC366, 0x0BDFC366, 0x00DFC366}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        cv.drawRect(0, 0, s, s, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(GOLD);
+        p.setAlpha(36); cv.drawCircle(cx, cy, R * 0.9f, p);
+        p.setAlpha(22); cv.drawCircle(cx, cy, R * 0.98f, p);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        for (int pass = 0; pass < 2; pass++) {
+            Path path = new Path();
+            int n = 160;
+            for (int i = 0; i <= n; i++) {
+                double t = (double) (i % n) / n, a = t * Math.PI * 2 - Math.PI / 2;
+                double x = t * (env.length - 1); int k = (int) x; double f = x - k;
+                double e = env[k] * (1 - f) + env[Math.min(env.length - 1, k + 1)] * f;
+                double lobe = 0.55 + 0.45 * Math.sin(t * Math.PI * 32 + pass * 0.6);
+                double r = R * (0.6 + pass * 0.06) + R * (0.24 - pass * 0.08) * e * lobe;
+                float px = (float) (cx + Math.cos(a) * r), py = (float) (cy + Math.sin(a) * r);
+                if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+            }
+            path.close();
+            p.setColor(pass == 0 ? PALE : GOLD); p.setAlpha(pass == 0 ? 220 : 120); p.setStrokeWidth(pass == 0 ? 2.4f : 1.2f);
+            cv.drawPath(path, p);
+        }
+        CarCatalog.Surah su = CarCatalog.surah(ctx, surah);
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setStyle(Paint.Style.FILL); t.setColor(PALE); t.setTextAlign(Paint.Align.CENTER); t.setTypeface(face(ctx));
+        String text = su.ar.isEmpty() ? su.en : su.ar;
+        t.setTextSize(s * 0.24f);
+        float w = t.measureText(text), max = s * 0.62f;
+        if (w > max) t.setTextSize(t.getTextSize() * max / w);
+        cv.drawText(text, cx, cy + t.getTextSize() * 0.3f, t);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        bm.compress(Bitmap.CompressFormat.PNG, 90, bo);
+        return bo.toByteArray();
     }
 }

@@ -61,7 +61,11 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
             GqShared.translationRTL = call.getBool("translationRtl") ?? false
             if let bm = call.getArray("saved") as? [String] { GqShared.saved = bm }
             GqShared.defaults.set(call.getString("auth") ?? "", forKey: "gqw.auth")
-            CarPlayer.shared.adopt(reciterId: call.getString("reciter"))
+            if let rtr = call.getString("rtr") {   // a reader that sends both voices (its reciter "" = translation only)
+                CarPlayer.shared.adoptVoices(reciter: call.getString("reciter") ?? "", translation: rtr)
+            } else {
+                CarPlayer.shared.adopt(reciterId: call.getString("reciter"))
+            }
             GqShared.reload()
             call.resolve()
         }

@@ -12,6 +12,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -24,12 +25,25 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.database.StandaloneDatabaseProvider;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.cache.CacheDataSource;
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
+import androidx.media3.datasource.cache.SimpleCache;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.session.CommandButton;
+import androidx.media3.session.MediaConstants;
 import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService;
 import androidx.media3.session.MediaSession;
+import androidx.media3.session.SessionCommand;
+import androidx.media3.session.SessionCommands;
 import androidx.media3.session.SessionError;
+import androidx.media3.session.SessionResult;
 
 import com.globalquran.app.MainActivity;
 import com.globalquran.app.R;
@@ -50,15 +64,23 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Android Auto (listening only, like the TV apps): the Quran read verse by verse, browsed as Home quick picks, Surahs, Juz and Reciters.
+ * Android Auto (listening only, like the TV apps): the Quran read verse by verse, browsed as Home quick picks, Surahs, Juz and Voices.
+ * Like the reader, each verse can have two voices in turn: the Quran reciter ("v:" items), then a translation voice ("t:" items); either may be off.
+ * The playing screen has Repeat and Speed buttons (design I2); previous / next always keep their places and move by whole verses.
  * A media library service: Android Auto (and the lock screen, Bluetooth buttons, Google Assistant) talk to its session.
  * Like the reader: a surah other than 1 and 9 starts with the Bismillah (global verse 1), playback rolls into the next surah and stops after 114.
  * Designs: the "Car apps" canvas, directions A and B plus voice (D).
  * The home screen widgets play through this same service (their buttons arrive as "gq.widget.*" start commands), so the car, the widgets
  * and the system's media controls are one player with one place (GqShared, synced to the account by PlaceSync).
  */
+@UnstableApi
 public class GqCarService extends MediaLibraryService {
-    private static final String ROOT = "root", HOME = "home", SURAHS = "surahs", JUZ = "juz", RECITERS = "reciters";
+    private static final String ROOT = "root", HOME = "home", SURAHS = "surahs", JUZ = "juz", RECITERS = "reciters",
+            ALL_RECITERS = "allreciters", LANGUAGES = "languages", LANGUAGE = "lang:";
+    private static final SessionCommand CMD_REPEAT = new SessionCommand("gq.repeat", Bundle.EMPTY), CMD_SPEED = new SessionCommand("gq.speed", Bundle.EMPTY);
+    private static final float[] SPEEDS = {1f, 1.25f, 1.5f, 0.75f};   // the reader's speeds, from normal
+    /** The verse files, kept for repeats and read once for both the player and the voiceprint pictures. One per process. */
+    private static SimpleCache files;
     public static final String WIDGET_TOGGLE = "gq.widget.TOGGLE", WIDGET_PLAY = "gq.widget.PLAY", WIDGET_NEXT = "gq.widget.NEXT", WIDGET_PREVIOUS = "gq.widget.PREVIOUS";
     /** The running service (one process), so the reader and the widgets can reach the player. Used on the main thread only. */
     private static GqCarService running;
@@ -69,17 +91,45 @@ public class GqCarService extends MediaLibraryService {
     private ExoPlayer player;
     private final ListeningExecutorService io = MoreExecutors.listeningDecorator(Executors.newFixedThreadPool(2));
     private volatile CarReciters.Reciter reciter = new CarReciters.Reciter(CarReciters.DEFAULT, "Mishary Alafasy", "128");
+    /** The translation voice read after the Arabic; null = none. */
+    @Nullable private volatile CarReciters.Reciter trVoice;
+    /** The Quran reciter is on (off = translation only). */
+    private volatile boolean quranOn = true;
+    private DataSource.Factory sources;
+    /** The verse playing before the last change, for repeating a verse with two voices. */
+    @Nullable private int[] lastVerse;
 
     @Override public void onCreate() {
         super.onCreate();
+        synchronized (GqCarService.class) {
+            if (files == null) files = new SimpleCache(new java.io.File(getCacheDir(), "car-audio"), new LeastRecentlyUsedCacheEvictor(60L << 20), new StandaloneDatabaseProvider(this));
+        }
+        sources = new CacheDataSource.Factory().setCache(files).setUpstreamDataSourceFactory(new DefaultHttpDataSource.Factory().setUserAgent("GlobalQuran-Android"));
         player = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(sources))
                 .setAudioAttributes(new AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).setUsage(C.USAGE_MEDIA).build(), true)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         session = new MediaLibrarySession.Builder(this, new SurahProgressPlayer(player), new Callback()).setSessionActivity(open).build();
+        // previous and next always keep their places on the car's bar: a custom button never takes them (the meter did, on a surah's last verse)
+        Bundle extras = new Bundle();
+        extras.putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_PREV, true);
+        extras.putBoolean(MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true);
+        session.setSessionExtras(extras);
         player.addListener(new Player.Listener() {
-            @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) { if (player.getPlayWhenReady()) remember(item); }
+            @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && repeatsPair() && item != null && lastVerse != null) {
+                    int[] now = parseVerse(item.mediaId);
+                    if (now != null && (now[0] != lastVerse[0] || now[1] != lastVerse[1])) {   // repeat a verse with two voices: back to its first voice
+                        int at = firstIndexOf(lastVerse[0], lastVerse[1]);
+                        if (at >= 0) { player.seekTo(at, 0); return; }
+                    }
+                }
+                if (item != null) lastVerse = parseVerse(item.mediaId);
+                if (player.getPlayWhenReady()) remember(item);
+                prints();
+            }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { if (playWhenReady) started(); else paused(); }
             @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) nextSurah(); }
             @Override public void onEvents(@NonNull Player p, @NonNull Player.Events events) { publish(); }
@@ -100,9 +150,43 @@ public class GqCarService extends MediaLibraryService {
         if (p != null && player.getCurrentMediaItem() != null) PlaceSync.send(this, p, true);
     }
 
+    private boolean both() { return quranOn && trVoice != null; }
+    /** Repeat-this-verse with two voices: done here, as the player's own repeat would repeat only one file. */
+    private boolean repeatsPair() { return GqShared.repeat(this) && both(); }
+
     private void applySettings() {
         player.setPlaybackSpeed(GqShared.speed(this));
-        player.setRepeatMode(GqShared.repeat(this) ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+        player.setRepeatMode(GqShared.repeat(this) && !both() ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+        if (session != null) session.setMediaButtonPreferences(buttons());
+    }
+
+    // ---------- the car's buttons (design I2) ----------
+    private ImmutableList<CommandButton> buttons() {
+        boolean rep = GqShared.repeat(this);
+        float sp = GqShared.speed(this);
+        int speedIcon = Math.abs(sp - 0.75f) < 0.01 ? R.drawable.ic_car_speed_0_75 : Math.abs(sp - 1.25f) < 0.01 ? R.drawable.ic_car_speed_1_25
+                : Math.abs(sp - 1.5f) < 0.01 ? R.drawable.ic_car_speed_1_5 : R.drawable.ic_car_speed_1_0;
+        CommandButton repeat = new CommandButton.Builder(rep ? CommandButton.ICON_REPEAT_ONE : CommandButton.ICON_REPEAT_OFF)
+                .setDisplayName(rep ? "Repeat verse: on" : "Repeat verse: off").setSessionCommand(CMD_REPEAT)
+                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW).build();
+        CommandButton speed = new CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(speedIcon)
+                .setDisplayName("Speed " + (sp == Math.round(sp) ? String.valueOf((int) sp) : String.valueOf(sp)) + "×").setSessionCommand(CMD_SPEED)
+                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW).build();
+        return ImmutableList.of(repeat, speed);
+    }
+
+    private void command(String action) {
+        if (CMD_REPEAT.customAction.equals(action)) {
+            boolean on = !GqShared.repeat(this);
+            GqShared.setRepeat(this, on); GqShared.choose(this, "repeat", on);
+        } else if (CMD_SPEED.customAction.equals(action)) {
+            float sp = GqShared.speed(this); int i = 0;
+            for (int k = 0; k < SPEEDS.length; k++) if (Math.abs(SPEEDS[k] - sp) < 0.01) i = k;
+            float next = SPEEDS[(i + 1) % SPEEDS.length];
+            GqShared.setSpeed(this, next); GqShared.choose(this, "speed", next);
+        }
+        applySettings();
+        GqWidgets.update(this);
     }
 
     /** Tells the widgets what is sounding, when that changed. */
@@ -119,12 +203,36 @@ public class GqCarService extends MediaLibraryService {
         GqWidgets.update(this);
     }
 
-    /** Loads the chosen reciter (may ask the network). Call from a background thread. */
+    /** Loads the chosen voices (may ask the network): the app's choice, else the phone's language, else English. Call from a background thread. */
     private void loadReciter() {
         String id = GqShared.reciter(this);
         reciter = CarReciters.find(this, id.isEmpty() ? CarReciters.DEFAULT : id);
-        GqShared.setReciterName(this, reciter.name);
+        String choice = GqShared.trVoice(this);
+        trVoice = translationVoice(choice == null ? "auto" : choice);
+        quranOn = !GqShared.quranOff(this) || trVoice == null;   // never silent
+        GqShared.setReciterName(this, quranOn ? reciter.name : trVoice.name);
     }
+
+    /** "auto": the usual voice for the language of the translation the app shows (or the phone's language before the app has said), else English. */
+    @Nullable private CarReciters.Reciter translationVoice(String choice) {
+        if (choice.isEmpty()) return null;
+        if (!choice.equals("auto")) { CarReciters.Reciter v = CarReciters.voice(this, choice); if (v != null) return v; }
+        String lang = GqShared.translationSet(this) ? GqShared.translation(this).split("\\.")[0] : Locale.getDefault().getLanguage();
+        CarReciters.Reciter v = CarReciters.usualVoice(this, lang);
+        return v != null ? v : CarReciters.usualVoice(this, "en");
+    }
+
+    /** Chosen in the car: kept for the app too (the reader takes it the next time it opens). Background thread. */
+    private void setVoices(@Nullable CarReciters.Reciter q, @Nullable CarReciters.Reciter t) {
+        if (q == null && t == null) { if (quranOn) t = translationVoice("auto"); else q = reciter; }   // never both off: the other comes back
+        if (q != null) GqShared.setReciter(this, q.id);
+        GqShared.setQuranOff(this, q == null);
+        GqShared.setTrVoice(this, t == null ? "" : t.id);
+        GqShared.chooseVoices(this, q == null ? "" : q.id, t == null ? "" : t.id);
+        loadReciter();
+    }
+
+    private String voices() { return (quranOn ? reciter.id : "-") + "+" + (trVoice == null ? "-" : trVoice.id); }
 
     // ---------- from the reader and the widgets (main thread) ----------
     public static void yieldToReader() { if (running != null && running.player.getPlayWhenReady()) running.player.pause(); }
@@ -135,9 +243,9 @@ public class GqCarService extends MediaLibraryService {
         GqCarService s = running;
         if (s == null) return;
         s.io.execute(() -> {
-            String before = s.reciter.id;
+            String before = s.voices();
             s.loadReciter();
-            if (before.equals(s.reciter.id)) return;
+            if (before.equals(s.voices())) return;
             s.main.post(() -> {   // the loaded verses point at the old voice: rebuild them at the same verse
                 if (running != s) return;
                 MediaItem cur = s.player.getCurrentMediaItem();
@@ -146,6 +254,7 @@ public class GqCarService extends MediaLibraryService {
                 List<MediaItem> list = s.playlist(id[0], 1);
                 s.player.setMediaItems(list, indexOf(list, id[1]), 0);
                 s.player.prepare();
+                s.applySettings();
             });
         });
     }
@@ -245,15 +354,31 @@ public class GqCarService extends MediaLibraryService {
         }));
     }
 
+    /** Previous / next move by whole verses (both voices of a verse). */
     private void step(int d) {
         MediaItem cur = player.getCurrentMediaItem();
         int[] id = parseVerse(cur == null ? null : cur.mediaId);
         if (id == null) return;
-        if (d > 0) { if (player.hasNextMediaItem()) player.seekToNextMediaItem(); else nextSurah(); return; }
+        int i = player.getCurrentMediaItemIndex();
+        if (d > 0) {
+            for (int k = i + 1; k < player.getMediaItemCount(); k++) {
+                int[] o = parseVerse(player.getMediaItemAt(k).mediaId);
+                if (o != null && (o[0] != id[0] || o[1] != id[1])) { player.seekTo(k, 0); return; }
+            }
+            nextSurah(); return;
+        }
         if (player.getCurrentPosition() > 3000) { player.seekTo(0); return; }
-        if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem();
-        else if (id[0] > 1) { List<MediaItem> list = playlist(id[0] - 1, 1); player.setMediaItems(list, list.size() - 1, 0); player.prepare(); }
+        int first = firstIndexOf(id[0], id[1]);
+        if (first >= 0 && first < i) { player.seekTo(first, 0); return; }   // in the translation: back to this verse's Arabic
+        if (first > 0) { int[] prev = parseVerse(player.getMediaItemAt(first - 1).mediaId); if (prev != null) { player.seekTo(firstIndexOf(prev[0], prev[1]), 0); return; } }
+        if (id[0] > 1) { List<MediaItem> list = playlist(id[0] - 1, 1); int last = CarCatalog.surah(this, id[0] - 1).c; player.setMediaItems(list, indexOf(list, last), 0); player.prepare(); }
         else player.seekTo(0);
+    }
+
+    /** Where a verse's first voice is in the queue (-1 when it is not there). */
+    private int firstIndexOf(int surah, int ayah) {
+        for (int k = 0; k < player.getMediaItemCount(); k++) { int[] o = parseVerse(player.getMediaItemAt(k).mediaId); if (o != null && o[0] == surah && o[1] == ayah) return k; }
+        return -1;
     }
 
     private int[] following(int[] p) {
@@ -287,16 +412,30 @@ public class GqCarService extends MediaLibraryService {
 
         @Override public long getCurrentPosition() {
             long[] sl = slots(); if (sl == null) return super.getCurrentPosition();
-            return Math.min(sl[1] * SLOT, sl[0] * SLOT + Math.min(SLOT - 1, Math.max(0, super.getCurrentPosition())));
+            long in = Math.max(0, super.getCurrentPosition());
+            if (both()) {   // the verse's slot is shared by its two voices
+                MediaItem cur = getWrappedPlayer().getCurrentMediaItem();
+                boolean tr = cur != null && cur.mediaId.startsWith("t:");
+                in = (tr ? SLOT / 2 : 0) + Math.min(SLOT / 2 - 1, in / 2);
+            }
+            return Math.min(sl[1] * SLOT, sl[0] * SLOT + Math.min(SLOT - 1, in));
         }
         @Override public long getContentPosition() { return getCurrentPosition(); }
         @Override public long getBufferedPosition() { return getCurrentPosition(); }
         @Override public long getDuration() { long[] sl = slots(); return sl == null ? super.getDuration() : sl[1] * SLOT; }
         @Override public long getContentDuration() { return getDuration(); }
         @Override public Player.Commands getAvailableCommands() {
-            return super.getAvailableCommands().buildUpon()
-                    .remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM).remove(Player.COMMAND_SEEK_BACK).remove(Player.COMMAND_SEEK_FORWARD).build();
+            Player.Commands.Builder b = super.getAvailableCommands().buildUpon()
+                    .remove(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM).remove(Player.COMMAND_SEEK_BACK).remove(Player.COMMAND_SEEK_FORWARD);
+            // next is there on a surah's last verse too (it goes on to the next surah), so its place on the car's bar never empties
+            if (getWrappedPlayer().getCurrentMediaItem() != null) b.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM);
+            return b.build();
         }
+        @Override public void seekToNext() { step(1); }
+        @Override public void seekToNextMediaItem() { step(1); }
+        @Override public void seekToPrevious() { step(-1); }
+        @Override public void seekToPreviousMediaItem() { step(-1); }
+        @Override public boolean hasNextMediaItem() { return getWrappedPlayer().getCurrentMediaItem() != null; }
         // the fake position must never be used to jump inside a verse
         @Override public void seekTo(long positionMs) { }
         @Override public void seekTo(int mediaItemIndex, long positionMs) { if (mediaItemIndex != getCurrentMediaItemIndex()) super.seekTo(mediaItemIndex, 0); }
@@ -339,9 +478,9 @@ public class GqCarService extends MediaLibraryService {
         PlaceSync.send(this, p, false);
     }
 
-    /** "v:SURAH:AYAH" (ayah 0 = the Bismillah) → {surah, ayah}, else null. */
+    /** "v:SURAH:AYAH" (the reciter) or "t:SURAH:AYAH" (the translation voice; ayah 0 = the Bismillah) → {surah, ayah}, else null. */
     private static int[] parseVerse(String id) {
-        if (id == null || !id.startsWith("v:")) return null;
+        if (id == null || !(id.startsWith("v:") || id.startsWith("t:"))) return null;
         try { String[] a = id.split(":"); return new int[]{Integer.parseInt(a[1]), Integer.parseInt(a[2])}; } catch (Exception e) { return null; }
     }
 
@@ -355,31 +494,65 @@ public class GqCarService extends MediaLibraryService {
     }
 
     // ---------- items ----------
-    private String audioUrl(int surah, int ayah) {
+    private String audioUrl(int surah, int ayah, CarReciters.Reciter v) {
         CarCatalog.Surah s = CarCatalog.surah(this, surah);
         int g = ayah == 0 ? 1 : s.g + ayah - 1;
-        return CarReciters.AUDIO + "/" + reciter.id + "/mp3/" + reciter.kbs + "kbs/" + g + ".mp3";
+        return CarReciters.AUDIO + "/" + v.id + "/mp3/" + v.kbs + "kbs/" + g + ".mp3";
     }
 
-    private MediaItem verseItem(int surah, int ayah) {
+    private MediaItem verseItem(int surah, int ayah) { return verseItem(surah, ayah, !quranOn && trVoice != null); }
+
+    /** One voice of one verse. The picture is the verse's voiceprint once it has been read (design H2), else the surah's picture. */
+    private MediaItem verseItem(int surah, int ayah, boolean tr) {
         CarCatalog.Surah s = CarCatalog.surah(this, surah);
+        CarReciters.Reciter t = trVoice, v = tr && t != null ? t : reciter;
+        String url = audioUrl(surah, ayah, v);
         // reference first: the small card beside the map cuts long lines, so the number leads
         String title = ayah == 0 ? "Bismillah · " + s.en : surah + ":" + ayah + " · " + s.en;
+        String place = ayah == 0 ? "Bismillah" : "Verse " + ayah + " of " + s.c;
+        String detail = t == null ? (ayah == 0 ? "Global Quran" : place) : tr ? place + " · " + t.language() : both() ? place + " · then " + t.language() : place;
+        float[] print = CarVoiceprint.cached(url);
+        Bundle extras = new Bundle(); extras.putBoolean("gq.print", print != null);
         MediaMetadata md = new MediaMetadata.Builder()
-                .setTitle(title).setArtist(reciter.name)
-                .setAlbumTitle(ayah == 0 ? "Global Quran" : "Verse " + ayah + " of " + s.c)
-                .setArtworkData(CarArt.png(this, surah), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                .setTitle(title).setArtist(v.name).setAlbumTitle(detail)
+                .setArtworkData(print != null ? CarArt.voiceprint(this, surah, print) : CarArt.png(this, surah), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                .setExtras(extras)
                 .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build();
-        return new MediaItem.Builder().setMediaId("v:" + surah + ":" + ayah).setUri(Uri.parse(audioUrl(surah, ayah))).setMediaMetadata(md).build();
+        return new MediaItem.Builder().setMediaId((tr ? "t:" : "v:") + surah + ":" + ayah).setUri(Uri.parse(url)).setMediaMetadata(md).build();
     }
 
-    /** A surah as a queue of its verses (with the Bismillah first where the reader reads it). */
+    /** A surah as a queue of its verses (with the Bismillah first where the reader reads it), each with its voices in turn. */
     private List<MediaItem> playlist(int surah, int fromAyah) {
         CarCatalog.Surah s = CarCatalog.surah(this, surah);
         List<MediaItem> out = new ArrayList<>();
-        if (surah != 1 && surah != 9) out.add(verseItem(surah, 0));
-        for (int a = 1; a <= s.c; a++) out.add(verseItem(surah, a));
+        for (int a = (surah != 1 && surah != 9) ? 0 : 1; a <= s.c; a++) {
+            if (quranOn) out.add(verseItem(surah, a, false));
+            if (trVoice != null) out.add(verseItem(surah, a, true));
+        }
         return out;
+    }
+
+    /** Reads the voiceprints of the verse playing and the next three, and gives each its picture when ready (one still picture per verse). */
+    private void prints() {
+        int from = player.getCurrentMediaItemIndex();
+        for (int k = Math.max(0, from); k < Math.min(player.getMediaItemCount(), from + 4); k++) {
+            MediaItem it = player.getMediaItemAt(k);
+            if (it.localConfiguration == null || (it.mediaMetadata.extras != null && it.mediaMetadata.extras.getBoolean("gq.print"))) continue;
+            String url = it.localConfiguration.uri.toString(), mid = it.mediaId;
+            io.execute(() -> {
+                if (CarVoiceprint.load(sources, url) == null) return;
+                main.post(() -> {
+                    if (running != this) return;
+                    for (int j = 0; j < player.getMediaItemCount(); j++) {
+                        MediaItem now = player.getMediaItemAt(j);
+                        int[] id = parseVerse(now.mediaId);
+                        if (id == null || !now.mediaId.equals(mid) || now.localConfiguration == null || !url.equals(now.localConfiguration.uri.toString())) continue;
+                        player.replaceMediaItem(j, verseItem(id[0], id[1], mid.startsWith("t:")));
+                        return;
+                    }
+                });
+            });
+        }
     }
 
     private static int indexOf(List<MediaItem> list, int ayah) {
@@ -407,7 +580,7 @@ public class GqCarService extends MediaLibraryService {
                 out.add(folder(HOME, "Home", "Quick picks"));
                 out.add(folder(SURAHS, "Surahs", "All 114"));
                 out.add(folder(JUZ, "Juz", "30 parts"));
-                out.add(folder(RECITERS, "Reciters", reciter.name));
+                out.add(folder(RECITERS, "Voices", (quranOn ? reciter.name : "Translation only") + (trVoice == null ? "" : " + " + trVoice.language())));
                 break;
             case HOME: {
                 int[] last = lastPosition();
@@ -429,12 +602,41 @@ public class GqCarService extends MediaLibraryService {
                     out.add(entry("v:" + st[0] + ":" + st[1], "Juz " + (i + 1), CarCatalog.surah(this, st[0]).en + " " + st[0] + ":" + st[1], st[0]));
                 }
                 break;
-            case RECITERS:
-                for (CarReciters.Reciter r : CarReciters.list(this)) out.add(entry("r:" + r.id, r.name, r.id.equals(reciter.id) ? "Current reciter" : "Tap to listen with this reciter", 0));
+            case RECITERS: {   // design G1: the Quran reciter and the translation voice, each with None
+                CarReciters.Reciter t = trVoice;
+                String q = "Quran reciter", tv = "Translation voice";
+                if (quranOn) out.add(group(entry("r:" + reciter.id, reciter.name, "Chosen", 0), q));
+                out.add(group(entry("q:none", "None", quranOn ? "Translation only" : "Chosen · translation only", 0), q));
+                out.add(group(folder(ALL_RECITERS, "All reciters", CarReciters.list(this).size() + " reciters"), q));
+                String lang = t != null ? t.lang : Locale.getDefault().getLanguage();
+                if (t != null) out.add(group(entry("tv:" + t.id, t.name, "Chosen · " + t.language(), 0), tv));
+                out.add(group(entry("tv:", "None", t == null ? "Chosen · Quran only" : "Quran only", 0), tv));
+                for (CarReciters.Reciter v : CarReciters.translationVoices(this)) if (v.lang.equals(lang) && (t == null || !v.id.equals(t.id))) out.add(group(entry("tv:" + v.id, v.name, v.language(), 0), tv));
+                out.add(group(folder(LANGUAGES, "More languages", "Translation voices in other languages"), tv));
                 break;
+            }
+            case ALL_RECITERS:
+                for (CarReciters.Reciter r : CarReciters.list(this)) out.add(entry("r:" + r.id, r.name, quranOn && r.id.equals(reciter.id) ? "Chosen" : "Quran reciter", 0));
+                break;
+            case LANGUAGES: {
+                List<String> langs = new ArrayList<>();
+                for (CarReciters.Reciter v : CarReciters.translationVoices(this)) if (!langs.contains(v.lang)) langs.add(v.lang);
+                for (String l : langs) out.add(folder(LANGUAGE + l, CarReciters.languageName(l), trVoice != null && trVoice.lang.equals(l) ? "Chosen: " + trVoice.name : ""));
+                break;
+            }
             default:
+                if (parent.startsWith(LANGUAGE)) {
+                    String l = parent.substring(LANGUAGE.length());
+                    for (CarReciters.Reciter v : CarReciters.translationVoices(this)) if (v.lang.equals(l)) out.add(entry("tv:" + v.id, v.name, trVoice != null && v.id.equals(trVoice.id) ? "Chosen" : v.language(), 0));
+                }
         }
         return out;
+    }
+
+    /** Puts a list row under a heading ("Quran reciter", "Translation voice") in the car's list. */
+    private static MediaItem group(MediaItem item, String title) {
+        Bundle b = new Bundle(); b.putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, title);
+        return item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(b).build()).build();
     }
 
     /** What a tapped entry (or a voice request) becomes: a queue of verses, and where in it to start. */
@@ -452,10 +654,12 @@ public class GqCarService extends MediaLibraryService {
         if (id.startsWith("s:")) { List<MediaItem> l = playlist(Integer.parseInt(id.substring(2)), 1); return new Resolved(l, 0); }
         int[] v = parseVerse(id);
         if (v != null) { List<MediaItem> l = playlist(v[0], v[1]); return new Resolved(l, indexOf(l, v[1])); }
-        if (id.startsWith("r:")) {
-            reciter = CarReciters.find(this, id.substring(2));
-            GqShared.setReciter(this, reciter.id);
-            GqShared.setReciterName(this, reciter.name);
+        if (id.startsWith("r:") || id.equals("q:none") || id.startsWith("tv:")) {   // a voice picked: on with the place, in the new voices
+            CarReciters.Reciter keepQ = quranOn ? reciter : null, keepT = trVoice;
+            if (id.startsWith("r:")) setVoices(CarReciters.find(this, id.substring(2)), keepT);
+            else if (id.equals("q:none")) setVoices(null, keepT);
+            else setVoices(keepQ, id.length() > 3 ? CarReciters.voice(this, id.substring(3)) : null);
+            main.post(this::applySettings);
             int[] last = lastPosition(); List<MediaItem> l = playlist(last[0], last[1]); return new Resolved(l, indexOf(l, last[1]));
         }
         return null;
@@ -494,8 +698,15 @@ public class GqCarService extends MediaLibraryService {
     // ---------- the session's callback ----------
     private final class Callback implements MediaLibrarySession.Callback {
         @NonNull @Override public MediaSession.ConnectionResult onConnect(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo controller) {
-            // no custom buttons: the speed button showed as a meter that seemed to do nothing and pushed Next off the car's bar (user, 9 Dec 2026); the app's speed setting still applies
-            return new MediaSession.ConnectionResult.AcceptedResultBuilder(s).build();
+            // Repeat and Speed (showing its value, design I2); previous / next keep their places (see the session extras). The old speed button was a meter
+            // that gave no sign it worked and, on a surah's last verse, took Next's place (user, 9 Dec 2026).
+            SessionCommands cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(CMD_REPEAT).add(CMD_SPEED).build();
+            return new MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailableSessionCommands(cmds).setMediaButtonPreferences(buttons()).build();
+        }
+
+        @NonNull @Override public ListenableFuture<SessionResult> onCustomCommand(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c, @NonNull SessionCommand cmd, @NonNull Bundle args) {
+            command(cmd.customAction);
+            return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
         }
 
         @NonNull @Override public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b, @Nullable LibraryParams params) {
@@ -505,8 +716,9 @@ public class GqCarService extends MediaLibraryService {
         @NonNull @Override public ListenableFuture<LibraryResult<MediaItem>> onGetItem(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b, @NonNull String mediaId) {
             switch (mediaId) {
                 case ROOT: return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Global Quran", ""), null));
-                case HOME: case SURAHS: case JUZ: case RECITERS: return Futures.immediateFuture(LibraryResult.ofItem(folder(mediaId, mediaId, ""), null));
+                case HOME: case SURAHS: case JUZ: case RECITERS: case ALL_RECITERS: case LANGUAGES: return Futures.immediateFuture(LibraryResult.ofItem(folder(mediaId, mediaId, ""), null));
                 default:
+                    if (mediaId.startsWith(LANGUAGE)) return Futures.immediateFuture(LibraryResult.ofItem(folder(mediaId, mediaId, ""), null));
             }
             return io.submit(() -> {
                 if (mediaId.startsWith("s:")) { int n = Integer.parseInt(mediaId.substring(2)); CarCatalog.Surah su = CarCatalog.surah(GqCarService.this, n); return LibraryResult.ofItem(entry(mediaId, su.en, su.me, n), null); }

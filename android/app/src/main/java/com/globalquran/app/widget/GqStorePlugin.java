@@ -82,7 +82,12 @@ public class GqStorePlugin extends Plugin {
             GqShared.setSaved(c, d.optJSONArray("saved"));
             GqShared.setAuth(c, d.optString("auth"));
             String reciter = d.optString("reciter");
-            if (!reciter.isEmpty() && !reciter.equals(GqShared.reciter(c))) {
+            if (d.has("rtr")) {   // a reader that sends both voices (its reciter "" = translation only)
+                GqShared.setQuranOff(c, reciter.isEmpty());
+                if (!reciter.isEmpty()) GqShared.setReciter(c, reciter);
+                GqShared.setTrVoice(c, d.optString("rtr"));
+                GqCarService.reciterChanged();
+            } else if (!reciter.isEmpty() && !reciter.equals(GqShared.reciter(c))) {
                 GqShared.setReciter(c, reciter);
                 GqCarService.reciterChanged();
             }

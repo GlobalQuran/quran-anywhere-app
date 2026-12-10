@@ -46,6 +46,11 @@ public enum GqShared {
     public static var reciterName: String { get { text("reciterName") } set { put("reciterName", newValue) } }
     public static var speed: Double { get { let v = defaults.double(forKey: "gqw.speed"); return v > 0 ? v : 1 } set { put("speed", newValue) } }
     public static var repeatVerse: Bool { get { defaults.bool(forKey: "gqw.repeat") } set { put("repeat", newValue) } }
+    /// No Quran reciter: translation only (the reader's reciter is ""; `reciter` keeps the last one chosen).
+    public static var quranOff: Bool { get { defaults.bool(forKey: "gqw.quranOff") } set { put("quranOff", newValue) } }
+    /// The translation voice as the reader keeps it (gq2.rtr): "auto" (the usual voice of the translation's language), "" (none) or a voice id.
+    /// Nil until the reader has said; the car then starts with the phone's language, else English.
+    public static var trVoice: String? { get { defaults.string(forKey: "gqw.rtr") } set { put("rtr", newValue) } }
 
     /// Speed or repeat picked on a widget or in the car, waiting for the reader to take it (else its next sync would put its own back).
     public static func choose(_ key: String, _ value: Any) {
@@ -77,6 +82,8 @@ public enum GqShared {
     public static func number(_ n: Int) -> String { number(String(n)) }
 
     /// The translation shown under a verse; "" = Arabic only (Arabic readers). Before the app has said anything: Sahih International.
+    /// The reader has said which translation it shows (else `translation` is only the default).
+    public static var translationSet: Bool { defaults.string(forKey: "gqw.tr") != nil }
     public static var translation: String { get { defaults.string(forKey: "gqw.tr") ?? "en.sahih" } set { put("tr", newValue) } }
     public static var translationRTL: Bool { get { defaults.bool(forKey: "gqw.trRtl") } set { put("trRtl", newValue) } }
 
