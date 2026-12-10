@@ -6,7 +6,7 @@
 |---|---|
 | 📱 **iPhone and iPad** | [**App Store**](https://apps.apple.com/app/global-quran-read-listen/id6837541898) |
 | 💻 **Mac** | [**Mac App Store**](https://apps.apple.com/app/global-quran-read-listen/id6837541898) |
-| 🤖 **Android phones and tablets** | Coming soon to Google Play |
+| 🤖 **Android phones and tablets** | [**Google Play**](https://play.google.com/store/apps/details?id=com.globalquran.official) |
 | 🪟 **Windows** | Coming soon (or [build it yourself](#for-developers)) |
 | 🐧 **Linux** | Coming soon (or [build it yourself](#for-developers)) |
 
@@ -84,6 +84,8 @@ cd quran-anywhere-app && npm install
 | Android | `npm run android` (opens Android Studio) | Android Studio, JDK 21 |
 | Mac, Windows, Linux | `npm run desktop` | Node |
 | Installers | `npm run dist:mac`, `dist:win`, `dist:linux`, `dist:store-win` | Node, run on that OS |
+
+App IDs: iPhone, iPad and Mac `com.globalquran.app`; Android `com.globalquran.official`.
 
 Other commands: `npm run web` (copy the reader into `www/`), `npm run icons` (rebuild every icon and splash), `npm run ota` (make an over-the-air update bundle).
 
