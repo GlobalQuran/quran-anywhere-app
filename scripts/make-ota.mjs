@@ -1,6 +1,6 @@
 /* Packs www/ into an over-the-air bundle for the installed apps (iPhone, iPad, Android and the desktop apps).
  *   npm run ota           -> ota/bundle-<version>.zip and ota/latest.json
- * Publish: copy ota/ to the site as /app-updates/ (microservices/gq-link-previews/deploy.sh does it when OTA_DIR is set).
+ * Publish: copy ota/ to the website as /app-updates/ (our deploy script does it when OTA_DIR is set).
  * The apps read /app-updates/latest.json on launch (desktop: electron/ota.js); a newer version is downloaded, checked against sha256, and used from the next time the app is opened.
  * An update cannot change the native part of the app (plugins, permissions, icon): those need a store release. */
 import { createHash } from "node:crypto";
