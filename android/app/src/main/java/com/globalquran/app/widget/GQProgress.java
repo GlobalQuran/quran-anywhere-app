@@ -68,6 +68,7 @@ public final class GQProgress {
     private boolean dirty;
     private TreeMap<Integer, Surah> fresh;                             // done since signing out, null while signed in
     private Map<String, byte[]> freshHow = new HashMap<>();
+    private final Map<Integer, Integer> last = new HashMap<>();        // the verse that finished a surah: its translation, or a repeat of it, right after is not the start of a new round
     private final Map<Integer, byte[]> again = new HashMap<>();        // verses done of a surah that is already finished: verses 1 and 2 again mean a new round
     private int rev;
 
@@ -178,14 +179,17 @@ public final class GQProgress {
     public synchronized Mark mark(int n, int a, String m) {
         if (!ok(n) || a < 1 || a > VERSES[n - 1]) return Mark.NONE;
         if (full(n)) {
+            if (last.get(n) != null && last.get(n) == a) { note(n, a, m); return Mark.NONE; }
+            last.remove(n);
             byte[] g = again.get(n); g = add(g == null ? NO : g, a); again.put(n, g);
             if (!has(g, 1) || !has(g, 2)) { note(n, a, m); return Mark.NONE; }
             next(n);
             for (int i = 1; i <= VERSES[n - 1]; i++) if (has(g, i)) put(n, i, m);
-            changed(); return full(n) ? Mark.FINISHED : Mark.AGAIN;
+            changed(); if (full(n)) last.put(n, a);
+            return full(n) ? Mark.FINISHED : Mark.AGAIN;
         }
         if (has(n, a)) { note(n, a, m); return Mark.NONE; }
-        put(n, a, m); changed();
+        put(n, a, m); changed(); if (full(n)) last.put(n, a);
         return full(n) ? Mark.FINISHED : Mark.NEW;
     }
     public synchronized void markAll(int n) {
@@ -232,11 +236,12 @@ public final class GQProgress {
         own = id; fresh = null; freshHow = new HashMap<>(); again.clear(); changed();
     }
 
-    // ---- sending: take() before the request, then took(answer) or failed()
-    public synchronized Sent take() { Sent t = new Sent(); t.record = rec.copy(); t.how = how; t.rev = rev; how = new HashMap<>(); return t; }
+    // ---- sending: take() before the request, then took(answer) or failed(). Only the signed-in owner sends or asks, so from here on nothing counts as
+    // "done since signing out" any more: kept, it would go to whoever signs in next.
+    public synchronized Sent take() { fresh = null; freshHow = new HashMap<>(); Sent t = new Sent(); t.record = rec.copy(); t.how = how; t.rev = rev; how = new HashMap<>(); return t; }
     /** True when something changed here. */
     public synchronized boolean took(Sent t, Record answer) { return answered(answer, t.rev == rev); }
-    public synchronized boolean got(Record answer) { return answered(answer, !dirty); }
+    public synchronized boolean got(Record answer) { fresh = null; freshHow = new HashMap<>(); return answered(answer, !dirty); }
     private boolean answered(Record answer, boolean same) {
         Record was = rec, clean = join(answer, new Record());
         rec = same ? clean : join(clean, was); if (same) dirty = false;

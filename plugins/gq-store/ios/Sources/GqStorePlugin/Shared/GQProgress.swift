@@ -24,6 +24,7 @@ struct GQProgress {
     private(set) var state: State
     var now: () -> Double = { (Date().timeIntervalSince1970 * 1000).rounded(.down) }
     private var again: [Int: String] = [:]              // verses done of a surah that is already finished: verses 1 and 2 again mean a new round
+    private var last: [Int: Int] = [:]                 // the verse that finished a surah: its translation, or a repeat of it, right after is not the start of a new round
     private var rev = 0
 
     init(_ saved: State? = nil) { state = saved ?? State() }
@@ -99,14 +100,17 @@ struct GQProgress {
     @discardableResult mutating func mark(_ n: Int, _ a: Int, _ how: String?) -> Mark {
         guard Self.ok(n), a >= 1, a <= Self.verses[n - 1] else { return .none }
         if full(n) {
+            if last[n] == a { Self.note(&state.m, n, a, how); return .none }
+            last[n] = nil
             let g = Self.add(again[n] ?? "", a); again[n] = g
             guard Self.has(g, 1), Self.has(g, 2) else { Self.note(&state.m, n, a, how); return .none }
             next(n)
             for i in 1...Self.verses[n - 1] where Self.has(g, i) { put(n, i, how) }
-            changed(); return full(n) ? .finished : .again
+            changed(); if full(n) { last[n] = a }
+            return full(n) ? .finished : .again
         }
         if has(n, a) { Self.note(&state.m, n, a, how); return .none }
-        put(n, a, how); changed()
+        put(n, a, how); changed(); if full(n) { last[n] = a }
         return full(n) ? .finished : .new
     }
     mutating func markAll(_ n: Int) {
@@ -147,11 +151,12 @@ struct GQProgress {
         state.z = mine.z; state.s = mine.s; state.own = id; state.fresh = nil; again = [:]; changed()
     }
 
-    // MARK: sending: take() before the request, then took(answer) or failed()
-    mutating func take() -> Sent { let t = Sent(record: Record(z: state.z, s: state.s), how: state.m ?? [:], rev: rev); state.m = [:]; return t }
+    // MARK: sending: take() before the request, then took(answer) or failed(). Only the signed-in owner sends or asks, so from here on nothing counts as
+    // "done since signing out" any more: kept, it would go to whoever signs in next.
+    mutating func take() -> Sent { state.fresh = nil; let t = Sent(record: Record(z: state.z, s: state.s), how: state.m ?? [:], rev: rev); state.m = [:]; return t }
     /// True when something changed here.
     @discardableResult mutating func took(_ t: Sent, _ answer: Record) -> Bool { adoptAnswer(answer, same: t.rev == rev) }
-    @discardableResult mutating func got(_ answer: Record) -> Bool { adoptAnswer(answer, same: !dirty) }
+    @discardableResult mutating func got(_ answer: Record) -> Bool { state.fresh = nil; return adoptAnswer(answer, same: !dirty) }
     private mutating func adoptAnswer(_ answer: Record, same: Bool) -> Bool {
         let was = Record(z: state.z, s: state.s), clean = Self.join(answer, Record()), to = same ? clean : Self.join(clean, was)
         if same { state.dirty = false }
