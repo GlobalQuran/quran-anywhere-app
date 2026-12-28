@@ -140,6 +140,13 @@ public final class GqShared {
         return word(c, "Ayah {n} of {total}").replace("{n}", number(c, String.valueOf(p.ayah))).replace("{total}", number(c, String.valueOf(CarCatalog.surah(c, p.surah).c)));
     }
 
+    public static String percent(Context c, GqProgressStore.Ring r) { return number(c, r.percent() + "%"); }
+    /** "42% · 165 left", or "Finished · 7 verses". The reader sends each surah length with its plural ("7 verses"). */
+    public static String status(Context c, GqProgressStore.Ring r) {
+        if (r.full()) return word(c, "Finished") + " · " + number(c, word(c, r.total + " verses"));
+        return word(c, "{p} · {n} left").replace("{p}", percent(c, r)).replace("{n}", number(c, String.valueOf(r.total - r.done)));
+    }
+
     /** The translation shown under a verse; "" = Arabic only (Arabic readers). Before the app has said anything: Sahih International. */
     public static String translation(Context c) { return prefs(c).getString("tr", "en.sahih"); }
     public static boolean translationRtl(Context c) { return prefs(c).getBoolean("trRtl", false); }

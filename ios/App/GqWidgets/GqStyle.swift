@@ -15,6 +15,7 @@ struct GqLook {
     let softEdge = Color(hex: 0xDFC366).opacity(0.5)
     let softText = Color(hex: 0xF6E4A6)
     let track = Color.white.opacity(0.16)
+    let badge = Color(hex: 0xE5ECEA), onBadge = Color(hex: 0x1F2A2B)
 
     var teal: some View {
         RadialGradient(colors: [Color(hex: 0x2F4A50), Color(hex: 0x15242B)], center: UnitPoint(x: 0.4, y: 0.4), startRadius: 0, endRadius: 260)
@@ -64,6 +65,38 @@ struct GqRings: View {
             GqName(surah: surah, size: side * 0.27, color: look.name).frame(width: side * 0.86)
         }
         .frame(width: side, height: side)
+    }
+}
+
+/// The name inside the person's progress through the surah (drawing W1): an arc clockwise from the top, a gold disc with a dark name when it is
+/// finished, and ×2 from the second time round.
+struct GqProgressRing: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    let surah: Int
+    let ring: GqRing
+    let side: CGFloat
+    let look: GqLook
+    var corner: Alignment = .bottomTrailing   // of the ×2: at the top where the play button is close by
+    var body: some View {
+        let line = side * 0.055, colour = mode == .fullColor   // in the tinted and clear looks a gold disc would swallow the name: it turns faint
+        ZStack {
+            Circle().inset(by: line / 2).stroke(ring.full ? look.gold : Color.white.opacity(0.18), lineWidth: line).widgetAccentable(ring.full)
+            if ring.full {
+                Circle().inset(by: line * 1.55).fill(colour ? look.gold : Color.white.opacity(0.18))
+            } else if ring.done > 0 {
+                Circle().inset(by: line / 2).trim(from: 0, to: ring.part).stroke(look.gold, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90)).widgetAccentable()
+            }
+            GqName(surah: surah, size: side * 0.35, color: ring.full && colour ? look.onGold : look.name).frame(width: side * 0.72)
+        }
+        .frame(width: side, height: side)
+        .environment(\.layoutDirection, .leftToRight)   // clockwise from the top in every language (a shape is mirrored in right-to-left ones)
+        .overlay(alignment: corner) {
+            if ring.round > 1 {
+                Text(verbatim: "×" + GqShared.number(ring.round)).font(.system(size: 11, weight: .bold)).foregroundStyle(look.onBadge)
+                    .padding(.horizontal, 5).frame(minWidth: 20, minHeight: 19).background(Capsule().fill(look.badge)).environment(\.layoutDirection, .leftToRight)
+            }
+        }
     }
 }
 

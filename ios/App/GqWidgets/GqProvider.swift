@@ -10,13 +10,16 @@ struct GqSnapshot {
     var repeatOn: Bool
     var reciterName: String
     var offline: Bool
+    var ring: GqRing           // how far the surah shown is done
 
     static func now(at date: Date = Date()) -> GqSnapshot {
         let place = GqShared.place
         let offlineAt = GqShared.offlineAt
-        return GqSnapshot(place: place ?? GqPlace(surah: 1, ayah: 1), started: place != nil, playing: GqShared.playing, recited: GqShared.recited,
+        let playing = GqShared.playing, recited = GqShared.recited, at = place ?? GqPlace(surah: 1, ayah: 1)
+        return GqSnapshot(place: at, started: place != nil, playing: playing, recited: recited,
                           repeatOn: GqShared.repeatVerse, reciterName: GqShared.reciterName,
-                          offline: offlineAt > 0 && date.timeIntervalSince1970 * 1000 - offlineAt < 60_000)
+                          offline: offlineAt > 0 && date.timeIntervalSince1970 * 1000 - offlineAt < 60_000,
+                          ring: GqRing((playing ? recited ?? at : at).surah, GQProgress(json: GqShared.progressData)))
     }
 
     /// The verse the player shows: what is being recited, else the place.
@@ -36,6 +39,12 @@ enum GqWords {
         if p.ayah == 0 { return GqShared.word("Bismillah") }
         let c = CarCatalog.surah(p.surah).c
         return GqShared.word("Ayah {n} of {total}").replacingOccurrences(of: "{n}", with: GqShared.number(p.ayah)).replacingOccurrences(of: "{total}", with: GqShared.number(c))
+    }
+    static func percent(_ r: GqRing) -> String { GqShared.number("\(r.percent)%") }
+    /// "42% · 165 left", or "Finished · 7 verses". The reader sends each surah length with its plural ("7 verses").
+    static func status(_ r: GqRing) -> String {
+        if r.full { return GqShared.word("Finished") + " · " + GqShared.number(GqShared.word("\(r.total) verses")) }
+        return GqShared.word("{p} · {n} left").replacingOccurrences(of: "{p}", with: percent(r)).replacingOccurrences(of: "{n}", with: GqShared.number(r.total - r.done))
     }
     static func progress(_ p: GqPlace) -> Double { Double(p.ayah) / Double(max(1, CarCatalog.surah(p.surah).c)) }
 }

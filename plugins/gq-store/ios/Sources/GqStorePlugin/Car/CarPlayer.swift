@@ -98,6 +98,7 @@ final class CarPlayer: NSObject {
         owns = false
     }
     private func takeOver() {
+        if !isPlaying { ProgressStore.shared.refresh() }   // playback begins: other devices may have gone on
         if !owns { rate = Float(GqShared.speed); repeatVerse = GqShared.repeatVerse }
         owns = true
     }
@@ -227,6 +228,7 @@ final class CarPlayer: NSObject {
     func pause() {
         player.pause(); updateNowPlaying(); changed()
         if owns, let p = GqShared.place { Task { await PlaceSync.shared.send(p, now: true) } }
+        ProgressStore.shared.sendNow()
     }
     func toggle() { isPlaying ? pause() : resume() }
     func next() { if let c = current, let n = nextVerse(c) { restart(at: n, play: true) } }
@@ -269,6 +271,11 @@ final class CarPlayer: NSObject {
         NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.itemFailed() }
         }
+        // only a recording that ran to its own end says this: going to another verse, stopping or a failed file does not
+        NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] n in
+            guard let it = n.object as? AVPlayerItem else { return }
+            MainActor.assumeIsolated { self?.itemEnded(it) }
+        }
         let rc = MPRemoteCommandCenter.shared()
         rc.playCommand.addTarget { [weak self] _ in Task { @MainActor in self?.resume() }; return .success }
         rc.pauseCommand.addTarget { [weak self] _ in Task { @MainActor in self?.pause() }; return .success }
@@ -290,6 +297,11 @@ final class CarPlayer: NSObject {
         rememberPosition(e)
         topUp()
         updateNowPlaying(); changed()
+    }
+
+    private func itemEnded(_ it: AVPlayerItem) {
+        guard let e = meta[ObjectIdentifier(it)] else { return }
+        ProgressStore.shared.ended(surah: e.surah, ayah: e.ayah, translation: e.tr, inCar: animate)
     }
 
     private func itemFailed() {

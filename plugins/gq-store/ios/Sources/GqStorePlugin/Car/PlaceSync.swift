@@ -3,10 +3,11 @@ import Security
 
 /// Keeps the signed-in person's place in step while the native player is in charge (home screen widgets, car screen), when the reader's
 /// own sync may not be running at all. It uses the app's device token (written to the Keychain by `native.js`) and the same endpoint as
-/// the reader, and only ever sends or fetches the place. Signed out, or offline: it does nothing and the place stays on the device.
+/// the reader. It also carries the progress record for `ProgressStore`. Signed out, or offline: it does nothing and everything stays on the device.
 actor PlaceSync {
     static let shared = PlaceSync()
-    private var access: (token: String, expires: Date)?
+    /// `refresh`: the device token it was made from. When somebody else signs in that one changes, and the old person's access must not be used again.
+    private var access: (token: String, expires: Date, refresh: String, user: String)?
     private var pending: GqPlace?
     private var sender: Task<Void, Never>?
     private let session: URLSession = {
@@ -29,30 +30,48 @@ actor PlaceSync {
         return j["refresh"] as? String
     }
 
-    private func call(_ method: String, _ path: String, body: [String: Any]? = nil, token: String? = nil) async -> [String: Any]? {
+    private func call(_ method: String, _ path: String, body: Data? = nil, token: String? = nil) async -> Data? {
         guard let url = URL(string: base + path) else { return nil }
         var r = URLRequest(url: url)
         r.httpMethod = method
         if let t = token { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
-        if let b = body { r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try? JSONSerialization.data(withJSONObject: b) }
+        if let b = body { r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = b }
         guard let (data, resp) = try? await session.data(for: r), let code = (resp as? HTTPURLResponse)?.statusCode else { return nil }
         if code == 401 { access = nil }
-        guard code == 200 else { return nil }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return code == 200 ? data : nil
+    }
+    private func call(_ method: String, _ path: String, json: [String: Any]?, token: String? = nil) async -> [String: Any]? {
+        guard let d = await call(method, path, body: json.flatMap { try? JSONSerialization.data(withJSONObject: $0) }, token: token) else { return nil }
+        return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
 
-    private func token() async -> String? {
+    private func token() async -> String? { await signedIn()?.token }
+    private func signedIn() async -> (token: String, user: String)? {
         // the Keychain is asked every time, so signing out in the app stops this at once
         guard let refresh = refreshToken() else { access = nil; return nil }
-        if let a = access, a.expires.timeIntervalSinceNow > 60 { return a.token }
-        guard let j = await call("POST", "/api/gq/app/refresh", body: ["refresh_token": refresh]), let t = j["token"] as? String else { return nil }
-        access = (t, Date().addingTimeInterval((j["expires_in"] as? Double) ?? 600))
-        return t
+        if let a = access, a.refresh == refresh, a.expires.timeIntervalSinceNow > 60 { return (a.token, a.user) }
+        guard let j = await call("POST", "/api/gq/app/refresh", json: ["refresh_token": refresh]), let t = j["token"] as? String else { return nil }
+        let user = (j["user"] as? [String: Any])?["user_id"].map { "\($0)" } ?? ""
+        access = (t, Date().addingTimeInterval((j["expires_in"] as? Double) ?? 600), refresh, user)
+        return (t, user)
+    }
+
+    // MARK: progress through the surahs (ProgressStore)
+    struct ProgressBody: Encodable { var z: Double; var s: [String: GQProgress.Surah]; var m: GQProgress.How; var app: String; var stats: Bool }
+    /// The person this device is signed in as; nil when signed out or unreachable.
+    func user() async -> String? { await signedIn().flatMap { $0.user.isEmpty ? nil : $0.user } }
+    /// This person's record in the account, after adding `send` to it. Nil when it did not work, or when somebody else has signed in meanwhile.
+    func progress(of user: String, send: ProgressBody? = nil) async -> GQProgress.Record? {
+        guard let a = await signedIn(), a.user == user else { return nil }
+        let body = send.flatMap { try? JSONEncoder().encode($0) }
+        if send != nil, body == nil { return nil }
+        guard let d = await call(body == nil ? "GET" : "PUT", "/api/gq/progress", body: body, token: a.token) else { return nil }
+        return try? JSONDecoder().decode(GQProgress.Record.self, from: d)
     }
 
     /// The account's place, with the time the account was last written.
     func fetch() async -> GqPlace? {
-        guard let t = await token(), let j = await call("GET", "/api/gq/sync", token: t),
+        guard let t = await token(), let j = await call("GET", "/api/gq/sync", json: nil, token: t),
               let data = j["data"] as? [String: Any], let ref = data["pos"] as? String else { return nil }
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let when = (j["updated_at"] as? String).flatMap { f.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) }
@@ -76,6 +95,6 @@ actor PlaceSync {
         guard let p = pending else { return }
         pending = nil
         guard let t = await token() else { return }
-        _ = await call("PUT", "/api/gq/sync", body: ["data": ["pos": p.ref]], token: t)
+        _ = await call("PUT", "/api/gq/sync", json: ["data": ["pos": p.ref]], token: t)
     }
 }

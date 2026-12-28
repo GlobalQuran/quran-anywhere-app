@@ -59,6 +59,18 @@ public class GqStorePlugin extends Plugin {
         if (p != null) p.notifyListeners("nativePlace", new JSObject().put("pos", place.ref()).put("at", place.at));
     }
 
+    /** The native player counted a verse, or the account had more: the open reader joins it to its own record. */
+    static void nativeProgress(String state) {
+        GqStorePlugin p = live;
+        if (p != null) p.notifyListeners("nativeProgress", new JSObject().put("state", state));
+    }
+
+    /** The rings: the reader's record comes in, both are joined here, and the joined one goes back (GQRing.state / GQRing.absorb in the reader). */
+    @PluginMethod public void progressSync(PluginCall call) {
+        main.post(() -> call.resolve(new JSObject().put("state",
+                GqProgressStore.absorb(getContext().getApplicationContext(), call.getString("state", ""), Boolean.TRUE.equals(call.getBoolean("stats", false))))));
+    }
+
     /** The reader hands over what the car screen and the home screen widgets show: the place, the player and the language. */
     @PluginMethod public void widgetSync(PluginCall call) {
         main.post(() -> {

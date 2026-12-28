@@ -19,7 +19,8 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "carPause", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetSync", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetState", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "widgetSaved", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "widgetSaved", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "progressSync", returnType: CAPPluginReturnPromise)
     ]
 
     private var session: ASWebAuthenticationSession?
@@ -32,6 +33,7 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
             GqShared.playing = false   // a fresh start: nothing is sounding yet, whatever was shared before
             CarPlayer.shared.onPlay = { [weak self] in self?.notifyListeners("carPlay", data: [:]) }
             CarPlayer.shared.onPlace = { [weak self] p in self?.notifyListeners("nativePlace", data: ["pos": p.ref, "at": p.at]) }
+            ProgressStore.shared.onNative = { [weak self] state in self?.notifyListeners("nativeProgress", data: ["state": state]) }
             GqRemote.toReader = { [weak self] cmd, value in self?.notifyListeners("widgetCommand", data: ["command": cmd, "value": value]) }
         }
     }
@@ -88,6 +90,12 @@ public class GqStorePlugin: CAPPlugin, CAPBridgedPlugin {
         GqShared.pendingSaves = pending
         GqShared.reload()
         call.resolve()
+    }
+
+    /// The rings: the reader's record comes in, both are joined here, and the joined one goes back (GQRing.state / GQRing.absorb in the reader).
+    @objc func progressSync(_ call: CAPPluginCall) {
+        let state = call.getString("state") ?? "", stats = call.getBool("stats") ?? false
+        DispatchQueue.main.async { call.resolve(["state": ProgressStore.shared.absorb(state, stats: stats)]) }
     }
 
     /// The reader says where the person is (surah, verse) and which reciter, so CarPlay's "Continue" picks up from there.

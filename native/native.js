@@ -229,7 +229,7 @@
         return auth.access().then(function (a) { return auth.user().then(function (user) { return a || user ? json(200, { user: user }) : json(401, { detail: "Authentication required" }); }); },
           function () { return auth.user().then(function (user) { return user ? json(200, { user: user }) : json(401, { detail: "Authentication required" }); }); });   // offline: still signed in on this device
       }
-      if (path.indexOf("/api/gq/sync") === 0) {
+      if (path.indexOf("/api/gq/sync") === 0 || path.indexOf("/api/gq/progress") === 0) {
         return auth.access().then(function (a) { return a ? withToken(input, init, a.t) : json(401, { detail: "Authentication required" }); });
       }
       if (path === "/api/v1/auth/logout") return auth.signOut().then(function () { return json(200, { message: "Logged out successfully" }); });
@@ -272,7 +272,7 @@
    * reciting, and the verse a widget was tapped on. The two players never sound together. Signed in, login.js carries the place to the account. */
   var OPEN = "com.globalquran.app://open";
   var WORDS = ["Continue", "Read", "Play", "Pause", "Save", "Saved", "Ayah {n} of {total}", "Bismillah", "You're offline", "Start reading", "Open the app",
-    "Saved surahs play in the app", "Continues in the app", "Previous verse", "Next verse", "Repeat", "Voices"];
+    "Saved surahs play in the app", "Continues in the app", "Previous verse", "Next verse", "Repeat", "Voices", "Verse {n}", "{p} · {n} left", "Finished"];
   function nativeLink() {
     var GS = cap.Plugins && cap.Plugins.GqStore; if (!GS || !(GS.widgetSync || GS.carSync)) return;
     var get = function (k) { try { return localStorage.getItem("gq2." + k) || ""; } catch (e) { return ""; } };
@@ -289,6 +289,7 @@
       var app = window.GQApp, L = window.GQL; if (!ready || !app || !L) return;
       var st = app.state(), reciting = app.playing(), words = {}, voice = document.querySelector("#plReciter option:checked");
       WORDS.forEach(function (k) { words[k] = L.t(k); });
+      if (window.GQProgress && GQProgress.VERSES && L.tn) GQProgress.VERSES.forEach(function (n) { words[n + " verses"] = L.tn(n, "{n} verse", "{n} verses"); });   // each surah length in its plural form
       quiet(GS.widgetSync({
         pos: get("pos"), at: +get("posAt") || 0, playing: reciting, recited: reciting && !st.saved ? st.playingSurah + ":" + st.playingAyah : "",
         speed: st.speed, repeat: st.repeat === 1, reciter: st.reciter, rtr: raw("rtr") === null ? "auto" : raw("rtr"), reciterName: st.reciter && voice ? voice.textContent.split(" · ")[0].split(" (")[0] : "",
@@ -314,9 +315,20 @@
           if (picked.voices) app.control("voices", picked.voices);   // the Quran reciter and translation voice picked in the car
           if (n.pos && n.at > (+get("posAt") || 0)) took = app.goTo(n.pos, { at: n.at, quiet: !!n.playing });
           return took;
-        }).catch(function () {}).then(function () { ready = true; send(); });
+        }).catch(function () {}).then(function () { ready = true; send(); sendRings(); });
       });
     };
+    /* The rings (progress through the surahs): the reader and the native player each keep a copy and join the other's. Needs an app with `progressSync`
+     * and a reader with GQRing; without one of them nothing happens. */
+    var ringTimer = 0;
+    var rings = function () { var R = window.GQRing; return GS.progressSync && R && R.state && R.absorb ? R : null; };
+    var takeRings = function (r) { var R = rings(), s = r && r.state; if (typeof s === "string") try { s = JSON.parse(s); } catch (e) { s = null; } if (R && s && s.s) R.absorb(s); };
+    var sendRings = function () {
+      clearTimeout(ringTimer); ringTimer = 0; var R = rings(); if (!R) return;
+      quiet(GS.progressSync({ state: JSON.stringify(R.state.data()), stats: !!(window.GQA && GQA.consent && GQA.consent() === "granted") }).then(takeRings));
+    };
+    on("nativeProgress", takeRings);
+    addEventListener("gq:store", function (e) { if (!(e && e.detail && e.detail.k === "progress")) return; clearTimeout(ringTimer); ringTimer = setTimeout(sendRings, 400); });
     addEventListener("gq:store", function (e) { var k = e && e.detail && e.detail.k; if (["pos", "reciter", "rtr", "bm", "speed", "trs", "lang", "digits", "rdtr"].indexOf(k) >= 0) soon(); });
     addEventListener("gq:audio", soon);
     document.addEventListener("play", function () { if (GS.carPause) quiet(GS.carPause()); }, true);   // the reader started: the native player yields
@@ -324,7 +336,7 @@
     on("carPlay", function () { var a = window.GQApp; if (a && a.control) a.control("pause"); else { var el = document.getElementById("audio"); if (el && !el.paused) el.pause(); } });   // the native player started: the reader yields
     on("widgetCommand", function (c) { reader(function (app) { app.control(c.command, c.value); soon(); }); });
     on("nativePlace", function (p) { reader(function (app) { app.goTo(p.pos, { at: p.at, quiet: true }); }); });
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) pull(); else send(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) pull(); else { send(); if (ringTimer) sendRings(); } });
     var A = cap.Plugins.App;
     if (A && A.addListener) A.addListener("appUrlOpen", function (e) {   // a widget was tapped: com.globalquran.app://open?ref=2:255&view=read&play=1&voices=1
       if (String(e.url).indexOf(OPEN) !== 0) return;

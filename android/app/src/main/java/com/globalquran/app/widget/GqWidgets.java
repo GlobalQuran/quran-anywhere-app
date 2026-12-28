@@ -32,7 +32,7 @@ public final class GqWidgets {
     private static Runnable offlineEnds;
 
     /** Everything a widget draws, read at the moment of drawing. */
-    private static final class Now {
+    static final class Now {
         final GqShared.Place place, current;
         final boolean started, playing, offline;
         Now(Context c) {
@@ -113,26 +113,46 @@ public final class GqWidgets {
     }
 
     // ---------- A: Continue ----------
-    private static RemoteViews continueViews(Context c, Bundle o, Now n) {
+    static RemoteViews continueViews(Context c, Bundle o, Now n) {
         boolean strip = height(o) < STRIP, small = !strip && width(o) < 240;
         GqShared.Place p = n.current;
         RemoteViews v = base(c, strip ? R.layout.gqw_continue_strip : small ? R.layout.gqw_continue_small : R.layout.gqw_continue_medium, p);
         name(c, v, R.id.gqw_name, p.surah);
         String caption = GqShared.word(c, n.offline ? "You're offline" : n.started ? "Continue" : "Start reading");
         v.setTextViewText(R.id.gqw_caption, caption);
+        // a surah that is not started looks as it did before there was progress: rings of light, and the bar for the place
+        GqProgressStore.Ring ring = GqProgressStore.ring(c, p.surah);
+        boolean on = ring.shown();
+        if (on) { v.setImageViewBitmap(R.id.gqw_rings, GqDraw.ring(c, p.surah, ring, small ? 0.08f : 0, small)); v.setContentDescription(R.id.gqw_rings, CarCatalog.surah(c, p.surah).en); }
+        else v.setImageViewResource(R.id.gqw_rings, R.drawable.gqw_rings);
+        v.setViewVisibility(R.id.gqw_name, on ? View.GONE : View.VISIBLE);
         progress(c, v, p);
+        v.setViewVisibility(R.id.gqw_bar, on ? View.GONE : View.VISIBLE);
         playButton(c, v, n.playing, sound(c, GqCarService.WIDGET_TOGGLE, null));
-        if (strip) v.setTextViewText(R.id.gqw_title, GqShared.surahName(c, p.surah) + " · " + GqShared.ref(c, p));
-        else if (small) v.setTextViewText(R.id.gqw_title, GqShared.ref(c, p));
+        if (strip) {
+            v.setTextViewText(R.id.gqw_title, GqShared.surahName(c, p.surah) + " · " + GqShared.ref(c, p));
+            if (on && !n.offline) v.setTextViewText(R.id.gqw_caption, GqShared.status(c, ring));
+        } else if (small) {
+            v.setTextViewText(R.id.gqw_title, GqShared.ref(c, p));
+            v.setTextViewText(R.id.gqw_status, GqShared.ref(c, p) + " · " + GqShared.percent(c, ring));
+            v.setViewVisibility(R.id.gqw_title, on ? View.GONE : View.VISIBLE);
+            v.setViewVisibility(R.id.gqw_status, on ? View.VISIBLE : View.GONE);
+        }
         else {
             v.setTextViewText(R.id.gqw_title, GqShared.surahName(c, p.surah));
-            v.setTextViewText(R.id.gqw_sub, n.offline ? GqShared.word(c, "Saved surahs play in the app") : n.started ? GqShared.verseOf(c, p) : GqShared.number(c, "1:1"));
-            v.setViewVisibility(R.id.gqw_bar, n.offline ? View.GONE : View.VISIBLE);
+            v.setTextViewText(R.id.gqw_sub, n.offline ? GqShared.word(c, "Saved surahs play in the app") : on ? under(c, p, ring) : n.started ? GqShared.verseOf(c, p) : GqShared.number(c, "1:1"));
+            v.setViewVisibility(R.id.gqw_bar, n.offline || on ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R.id.gqw_play, n.offline ? View.GONE : View.VISIBLE);
             v.setTextViewText(R.id.gqw_read, GqShared.word(c, n.offline ? "Open the app" : "Read"));
             v.setOnClickPendingIntent(R.id.gqw_read, open(c, p, n.offline ? null : "read", false));
         }
         return v;
+    }
+
+    /** "Verse 121 · 42% · 165 left", or "Finished · 7 verses". */
+    private static String under(Context c, GqShared.Place p, GqProgressStore.Ring r) {
+        if (r.full()) return GqShared.status(c, r);
+        return (p.ayah == 0 ? GqShared.word(c, "Bismillah") : GqShared.word(c, "Verse {n}").replace("{n}", GqShared.number(c, String.valueOf(p.ayah)))) + " · " + GqShared.status(c, r);
     }
 
     // ---------- B: Player ----------

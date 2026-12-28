@@ -47,6 +47,7 @@ import androidx.media3.session.SessionResult;
 
 import com.globalquran.app.MainActivity;
 import com.globalquran.app.R;
+import com.globalquran.app.widget.GqProgressStore;
 import com.globalquran.app.widget.GqShared;
 import com.globalquran.app.widget.GqStorePlugin;
 import com.globalquran.app.widget.GqWidgets;
@@ -77,6 +78,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class GqCarService extends MediaLibraryService {
     private static final String ROOT = "root", HOME = "home", SURAHS = "surahs", JUZ = "juz", RECITERS = "reciters",
             ALL_RECITERS = "allreciters", LANGUAGES = "languages", LANGUAGE = "lang:";
+    private static final int[] HOME_SURAHS = {1, 36, 55, 18, 67, 78, 2};
     private static final SessionCommand CMD_REPEAT = new SessionCommand("gq.repeat", Bundle.EMPTY), CMD_SPEED = new SessionCommand("gq.speed", Bundle.EMPTY);
     private static final float[] SPEEDS = {1f, 1.25f, 1.5f, 0.75f};   // the reader's speeds, from normal
     /** The verse files, kept for repeats and read once for both the player and the voiceprint pictures. One per process. */
@@ -131,15 +133,58 @@ public class GqCarService extends MediaLibraryService {
                 prints();
             }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { if (playWhenReady) started(); else paused(); }
-            @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) nextSurah(); }
+            @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) { ended(player.getCurrentMediaItem()); nextSurah(); } }
+            // the player went on by itself (also to the same verse, when repeating): the one before ran to its own end. Going to another verse is another reason
+            @Override public void onPositionDiscontinuity(@NonNull Player.PositionInfo from, @NonNull Player.PositionInfo to, int reason) {
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) ended(from.mediaItem);
+            }
             @Override public void onEvents(@NonNull Player p, @NonNull Player.Events events) { publish(); }
         });
         running = this;
+        shownInCar = carKeys();
         io.execute(this::loadReciter);
+    }
+
+    // ---------- progress through the surahs (the small pictures and the last word of a surah's line; nothing else in the car shows it) ----------
+    /** A verse's recording ran to its own end. */
+    private void ended(@Nullable MediaItem item) {
+        int[] id = parseVerse(item == null ? null : item.mediaId);
+        if (id != null) GqProgressStore.ended(this, id[0], id[1], item.mediaId.startsWith("t:"), inCar());
+    }
+    private boolean isCar(MediaSession.ControllerInfo c) { return session != null && (session.isAutoCompanionController(c) || session.isAutomotiveController(c)); }
+    private boolean inCar() {
+        if (session != null) for (MediaSession.ControllerInfo c : session.getConnectedControllers()) if (isCar(c)) return true;
+        return false;
+    }
+    /** What the car's lists show of each surah's progress: a long surah moves only when its percent does. */
+    private int[] shownInCar = new int[115];
+    private int[] carKeys() {
+        int[] k = new int[115];
+        for (int n = 1; n <= 114; n++) { GqProgressStore.Ring r = GqProgressStore.ring(this, n); k[n] = r.shown() ? 1 + r.percent() : 0; }
+        return k;
+    }
+    private final Runnable refreshLists = () -> {
+        int[] now = carKeys();
+        boolean any = false, home = false, juz = false;
+        for (int n = 1; n <= 114; n++) if (now[n] != shownInCar[n]) {
+            any = true;
+            for (int p : HOME_SURAHS) home |= p == n;
+            for (int[] j : CarCatalog.JUZ) juz |= j[0] == n;
+        }
+        shownInCar = now;
+        if (session == null) return;
+        if (any) session.notifyChildrenChanged(SURAHS, 114, null);
+        if (home) session.notifyChildrenChanged(HOME, 8, null);
+        if (juz) session.notifyChildrenChanged(JUZ, CarCatalog.JUZ.length, null);
+    };
+    public static void progressChanged() {
+        GqCarService s = running;
+        if (s != null) { s.main.removeCallbacks(s.refreshLists); s.main.postDelayed(s.refreshLists, 1000); }
     }
 
     /** Playback began (car, widget, headset, notification): the reader yields, and the widgets' speed and repeat apply. */
     private void started() {
+        GqProgressStore.refresh(this);   // other devices may have gone on
         GqStorePlugin.nativeStarted();
         applySettings();
         remember(player.getCurrentMediaItem());
@@ -148,6 +193,7 @@ public class GqCarService extends MediaLibraryService {
     private void paused() {
         GqShared.Place p = GqShared.place(this);
         if (p != null && player.getCurrentMediaItem() != null) PlaceSync.send(this, p, true);
+        GqProgressStore.sendNow(this);
     }
 
     private boolean both() { return quranOn && trVoice != null; }
@@ -567,13 +613,23 @@ public class GqCarService extends MediaLibraryService {
     }
 
     private MediaItem entry(String id, String title, String subtitle, int surahForArt) {
+        return entry(id, title, subtitle, surahForArt > 0 ? CarArt.list(this, surahForArt, GqProgressStore.ring(this, surahForArt)) : null);
+    }
+    private MediaItem entry(String id, String title, String subtitle, @Nullable byte[] picture) {
         MediaMetadata.Builder md = new MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setIsBrowsable(false).setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC);
-        if (surahForArt > 0) md.setArtworkData(CarArt.png(this, surahForArt), MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+        if (picture != null) md.setArtworkData(picture, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
         return new MediaItem.Builder().setMediaId(id).setMediaMetadata(md.build()).build();
     }
 
+    /** The last word of a surah's line: "49%" or "finished", else where it was revealed. */
+    private String state(CarCatalog.Surah s) {
+        GqProgressStore.Ring r = GqProgressStore.ring(this, s.n);
+        return r.full() ? "finished" : r.shown() ? r.percent() + "%" : s.place;
+    }
+
     private List<MediaItem> children(String parent) {
+        if (parent.equals(SURAHS) || parent.equals(HOME)) GqProgressStore.refresh(this);   // a car stays on for hours: ask the account when the list opens
         List<MediaItem> out = new ArrayList<>();
         switch (parent) {
             case ROOT:
@@ -586,7 +642,8 @@ public class GqCarService extends MediaLibraryService {
                 int[] last = lastPosition();
                 boolean played = GqShared.place(this) != null;
                 CarCatalog.Surah ls = CarCatalog.surah(this, last[0]);
-                out.add(entry(played ? "v:" + last[0] + ":" + last[1] : "s:1", played ? "Continue" : "Start with Al-Fatiha", played ? ls.en + " " + last[0] + ":" + last[1] : "Surah 1", played ? last[0] : 1));
+                out.add(entry(played ? "v:" + last[0] + ":" + last[1] : "s:1", played ? "Continue" : "Start with Al-Fatiha", played ? ls.en + " " + last[0] + ":" + last[1] : "Surah 1",
+                        CarArt.png(this, played ? last[0] : 1)));   // the Continue tile shows no progress
                 int[][] picks = {{1, 1}, {36, 1}, {55, 1}, {18, 1}, {67, 1}};
                 for (int[] p : picks) { CarCatalog.Surah s = CarCatalog.surah(this, p[0]); out.add(entry("s:" + p[0], s.en, "Surah " + p[0] + " · " + s.me, p[0])); }
                 out.add(entry("s:78", "Juz Amma", "Juz 30", 78));
@@ -594,7 +651,7 @@ public class GqCarService extends MediaLibraryService {
                 break;
             }
             case SURAHS:
-                for (CarCatalog.Surah s : CarCatalog.surahs(this)) out.add(entry("s:" + s.n, s.n + ". " + s.en, s.me + " · " + s.c + " verses · " + s.place, s.n));
+                for (CarCatalog.Surah s : CarCatalog.surahs(this)) out.add(entry("s:" + s.n, s.n + ". " + s.en, s.me + " · " + s.c + " verses · " + state(s), s.n));
                 break;
             case JUZ:
                 for (int i = 0; i < CarCatalog.JUZ.length; i++) {
@@ -700,6 +757,7 @@ public class GqCarService extends MediaLibraryService {
         @NonNull @Override public MediaSession.ConnectionResult onConnect(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo controller) {
             // Repeat and Speed (showing its value, design I2); previous / next keep their places (see the session extras). The old speed button was a meter
             // that gave no sign it worked and, on a surah's last verse, took Next's place (user, 9 Dec 2026).
+            if (isCar(controller)) GqProgressStore.refresh(GqCarService.this);
             SessionCommands cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(CMD_REPEAT).add(CMD_SPEED).build();
             return new MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailableSessionCommands(cmds).setMediaButtonPreferences(buttons()).build();
         }

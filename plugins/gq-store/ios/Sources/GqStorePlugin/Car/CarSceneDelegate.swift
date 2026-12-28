@@ -11,6 +11,10 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
     /// The Voices tab, and the same list when opened from the Now Playing button.
     private var voiceTemplates: [CPListTemplate] = []
     private let player = CarPlayer.shared
+    private let progress = ProgressStore.shared
+    /// The rows on screen that show a surah's small picture, so they can follow the progress.
+    private final class SurahRow { let surah: Int, detail: Bool; var ring: GqRing; init(_ s: Int, _ d: Bool, _ r: GqRing) { surah = s; detail = d; ring = r } }
+    private let rows = NSHashTable<CPListItem>.weakObjects()
 
     // MARK: connection
     public func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene, didConnect interfaceController: CPInterfaceController) {
@@ -32,6 +36,8 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
 
         player.onChange = { [weak self] in self?.playerChanged() }
         player.animate = true
+        progress.onChange = { [weak self] in self?.progressChanged() }
+        progress.refresh()
         Task { [weak self] in
             await self?.player.loadReciter()
             self?.refreshVoices()
@@ -42,6 +48,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         CPNowPlayingTemplate.shared.remove(self)
         player.onChange = nil
         player.animate = false
+        progress.onChange = nil
         interface = nil; home = nil; voiceTemplates = []
     }
 
@@ -62,6 +69,28 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         refreshHome()
     }
 
+    // MARK: progress (the circle in each surah's small picture, and the last word of its line; nothing else on this screen shows it)
+    private func thumb(_ surah: Int, _ side: CGFloat) -> UIImage { CarArt.thumb(surah: surah, side: side, ring: progress.ring(surah)) }
+    private func detail(_ s: CarSurah) -> String {
+        let r = progress.ring(s.n)
+        return "\(s.me) · \(s.c) verses · \(r.full ? "finished" : r.shown ? "\(r.percent)%" : s.place)"
+    }
+    private func follow(_ item: CPListItem, _ surah: Int, detail: Bool = false) -> CPListItem {
+        item.userInfo = SurahRow(surah, detail, progress.ring(surah)); rows.add(item)
+        return item
+    }
+    private func progressChanged() {
+        for item in rows.allObjects {
+            guard let row = item.userInfo as? SurahRow else { continue }
+            let now = progress.ring(row.surah)
+            guard now != row.ring else { continue }
+            row.ring = now
+            item.setImage(thumb(row.surah, 96))
+            if row.detail { item.setDetailText(detail(CarCatalog.surah(row.surah))) }
+        }
+        refreshHome()
+    }
+
     // MARK: Home: quick picks (design B)
     private func gridButton(_ title: [String], _ image: UIImage, _ handler: @escaping () -> Void) -> CPGridButton {
         CPGridButton(titleVariants: title, image: image) { _ in handler() }
@@ -79,10 +108,10 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         let picks: [(Int, Int)] = [(1, 1), (36, 1), (55, 1), (18, 1), (67, 1)]
         for (s, a) in picks {
             let su = CarCatalog.surah(s)
-            out.append(gridButton([su.en, "Surah \(s)"], CarArt.thumb(surah: s, side: 160)) { [weak self] in self?.start(surah: s, ayah: a) })
+            out.append(gridButton([su.en, "Surah \(s)"], thumb(s, 160)) { [weak self] in self?.start(surah: s, ayah: a) })
         }
-        out.append(gridButton(["Juz Amma", "Juz 30"], CarArt.thumb(surah: 78, side: 160)) { [weak self] in self?.start(surah: 78, ayah: 1) })
-        out.append(gridButton(["Ayat al-Kursi", "2:255"], CarArt.thumb(surah: 2, side: 160)) { [weak self] in self?.start(surah: 2, ayah: 255) })
+        out.append(gridButton(["Juz Amma", "Juz 30"], thumb(78, 160)) { [weak self] in self?.start(surah: 78, ayah: 1) })
+        out.append(gridButton(["Ayat al-Kursi", "2:255"], thumb(2, 160)) { [weak self] in self?.start(surah: 2, ayah: 255) })
         return Array(out.prefix(8))
     }
 
@@ -97,7 +126,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
 
     // MARK: Surahs (design A)
     private func surahItem(_ s: CarSurah) -> CPListItem {
-        let item = CPListItem(text: s.en, detailText: "\(s.me) · \(s.c) verses · \(s.place)", image: CarArt.thumb(surah: s.n, side: 96))
+        let item = follow(CPListItem(text: s.en, detailText: detail(s), image: thumb(s.n, 96)), s.n, detail: true)
         item.handler = { [weak self] _, done in self?.start(surah: s.n); done() }
         return item
     }
@@ -135,7 +164,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
     private func juzTemplate() -> CPListTemplate {
         let items: [CPListItem] = CarCatalog.juz.enumerated().map { idx, start in
             let s = CarCatalog.surah(start.0)
-            let item = CPListItem(text: "Juz \(idx + 1)", detailText: "\(s.en) \(start.0):\(start.1)", image: CarArt.thumb(surah: start.0, side: 96))
+            let item = self.follow(CPListItem(text: "Juz \(idx + 1)", detailText: "\(s.en) \(start.0):\(start.1)", image: self.thumb(start.0, 96)), start.0)
             item.handler = { [weak self] _, done in self?.start(surah: start.0, ayah: start.1); done() }
             return item
         }
@@ -268,7 +297,7 @@ public final class GqCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
         let max = Swift.max(12, CPListTemplate.maximumItemCount)
         let items: [CPListItem] = player.upcoming(Swift.min(max, 20)).map { e in
             let s = CarCatalog.surah(e.surah)
-            let item = CPListItem(text: self.player.title(e), detailText: s.me, image: CarArt.thumb(surah: e.surah, side: 96))
+            let item = CPListItem(text: self.player.title(e), detailText: s.me, image: self.thumb(e.surah, 96))
             item.handler = { [weak self] _, done in self?.player.jump(to: e); self?.interface?.popTemplate(animated: true, completion: nil); done() }
             return item
         }

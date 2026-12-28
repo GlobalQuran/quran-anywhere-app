@@ -17,6 +17,18 @@ public struct GqPlace: Equatable {
     public var ref: String { "\(surah):\(max(1, ayah))" }
 }
 
+/// How far one surah is done, as the widgets and the car's small pictures show it (rules: gq-app-rules/progress).
+struct GqRing: Equatable {
+    let done, total, round: Int
+    init(_ surah: Int, _ p: GQProgress) { total = GQProgress.verses[max(1, min(114, surah)) - 1]; done = min(total, p.done(surah)); round = p.round(surah) }
+    var full: Bool { done >= total }
+    /// Not started looks as it did before there were rings.
+    var shown: Bool { done > 0 || round > 1 }
+    var part: Double { Double(done) / Double(total) }
+    /// 1% from the first verse on, and never 100% before the last one.
+    var percent: Int { done == 0 ? 0 : full ? 100 : min(99, max(1, Int((part * 100).rounded()))) }
+}
+
 /// What the app, the car screen and the home screen widgets share (an App Group, so the widget's own process sees it).
 /// This one file is compiled into the app (through this plugin) and into the widget extension. No Capacitor here.
 /// The reader writes it through `native.js`; the native player writes the place while it plays.
@@ -94,6 +106,13 @@ public enum GqShared {
     public static var pendingSaves: [String: Bool] { get { defaults.dictionary(forKey: "gqw.bmPending") as? [String: Bool] ?? [:] } set { put("bmPending", newValue) } }
     public static func isSaved(_ ref: String) -> Bool { pendingSaves[ref] ?? saved.contains(ref) }
     public static func toggleSaved(_ ref: String) { var p = pendingSaves; p[ref] = !isSaved(ref); pendingSaves = p }
+
+    // MARK: progress through the surahs (the rings; written by ProgressStore in the app, only read by the widgets)
+    static var progressData: Data? { get { defaults.data(forKey: "gqw.progress") } set { put("progress", newValue) } }
+    /// The person allowed statistics (the reader's last answer; no until it has said).
+    static var progressStats: Bool { get { defaults.bool(forKey: "gqw.progressStats") } set { put("progressStats", newValue) } }
+    /// Where the last verse was heard: "widget" or "carplay".
+    static var progressApp: String { get { let a = text("progressApp"); return a.isEmpty ? "widget" : a } set { put("progressApp", newValue) } }
 
     // MARK: the verse widget's arrows
     /// A verse the person moved to with the widget's arrows (without sound). It gives way as soon as the place changes.

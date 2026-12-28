@@ -5,7 +5,10 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -13,6 +16,7 @@ import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
 import android.util.LruCache;
 
+import com.globalquran.app.R;
 import com.globalquran.app.car.CarCatalog;
 
 import java.util.ArrayList;
@@ -56,6 +60,41 @@ final class GqDraw {
         Bitmap b = Bitmap.createBitmap(Math.max(1, r.width() + pad * 2), Math.max(1, r.height() + pad * 2), Bitmap.Config.ARGB_8888);
         new Canvas(b).drawText(text, pad - r.left, pad - r.top, p);
         cache.put(surah, b);
+        return b;
+    }
+
+    /** The name inside the person's progress through the surah (drawing W1): an arc clockwise from the top, a gold disc with a dark name when it is
+     *  finished, and ×2 from the second time round. In its own colours, not tinted. `room` is empty space around it, as a part of the picture; the ×2
+     *  sits at the top where the play button is close by. */
+    static Bitmap ring(Context c, int surah, GqProgressStore.Ring r, float room, boolean badgeOnTop) {
+        int s = 330;
+        float side = s * (1 - 2 * room), line = side * 0.055f, m = s / 2f, rad = side / 2 - line / 2;
+        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        int gold = c.getColor(R.color.gqw_gold);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(line); p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(r.full() ? gold : 0x2EFFFFFF);
+        cv.drawCircle(m, m, rad, p);
+        p.setColor(gold);
+        if (r.full()) { p.setStyle(Paint.Style.FILL); cv.drawCircle(m, m, side / 2 - line * 1.55f, p); }
+        else if (r.done > 0) cv.drawArc(m - rad, m - rad, m + rad, m + rad, -90, 360 * r.part(), false, p);
+        Bitmap name = name(c, surah);
+        float w = side * 0.42f, h = name.getHeight() * w / name.getWidth(), most = side * 0.3f;   // the drawing's size; a name that is written tall is held by its height
+        if (h > most) { w *= most / h; h = most; }
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        t.setColorFilter(new PorterDuffColorFilter(c.getColor(r.full() ? R.color.gqw_on_gold : R.color.gqw_name), PorterDuff.Mode.SRC_IN));
+        cv.drawBitmap(name, null, new RectF(m - w / 2, m - h / 2, m + w / 2, m + h / 2), t);
+        if (r.round > 1) {
+            String x = "×" + GqShared.number(c, String.valueOf(r.round));
+            Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+            q.setTypeface(Typeface.DEFAULT_BOLD); q.setTextAlign(Paint.Align.CENTER); q.setTextSize(side * 0.105f);
+            float high = side * 0.17f, wide = Math.max(high * 1.1f, q.measureText(x) + side * 0.08f), edge = (s - side) / 2, right = GqShared.rtl(c) ? edge + wide : s - edge, bottom = badgeOnTop ? edge + high : s - edge;
+            q.setColor(0xFFE5ECEA);
+            cv.drawRoundRect(right - wide, bottom - high, right, bottom, high / 2, high / 2, q);
+            q.setColor(0xFF1F2A2B);
+            cv.drawText(x, right - wide / 2, bottom - high / 2 - (q.ascent() + q.descent()) / 2, q);
+        }
         return b;
     }
 

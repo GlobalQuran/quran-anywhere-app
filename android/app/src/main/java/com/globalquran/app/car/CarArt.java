@@ -9,6 +9,8 @@ import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 
+import com.globalquran.app.widget.GqProgressStore;
+
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -55,6 +57,42 @@ final class CarArt {
         bm.compress(Bitmap.CompressFormat.PNG, 90, bo);
         byte[] out = bo.toByteArray();
         cache.put(surah, out);
+        return out;
+    }
+
+    private static final Map<Integer, Object[]> lists = new HashMap<>();   // surah -> {verses done, picture}
+    /** The small picture of a surah in a list: its circle fills with the person's progress (a gold disc with a dark name when the surah is finished).
+     *  Not started is the same picture as always, and Now Playing never shows progress. */
+    static synchronized byte[] list(Context ctx, int surah, GqProgressStore.Ring ring) {
+        if (!ring.shown()) return png(ctx, surah);
+        Object[] have = lists.get(surah);
+        if (have != null && (Integer) have[0] == ring.done) return (byte[]) have[1];
+        int s = 320;
+        float cx = s / 2f, cy = s / 2f, r = s * 0.38f;
+        Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bm);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new RadialGradient(s / 2f, s * 0.42f, s * 0.75f, new int[]{0xFF2F4A50, 0xFF152429}, new float[]{0f, 0.72f}, Shader.TileMode.CLAMP));
+        cv.drawRect(0, 0, s, s, p);
+        p.setShader(null);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(s * 0.05f); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(GOLD);
+        if (!ring.full()) p.setAlpha(71);
+        cv.drawCircle(cx, cy, r, p);
+        p.setAlpha(255);
+        if (ring.full()) { p.setStyle(Paint.Style.FILL); cv.drawCircle(cx, cy, s * 0.33f, p); }
+        else if (ring.done > 0) cv.drawArc(cx - r, cy - r, cx + r, cy + r, -90, 360 * ring.part(), false, p);   // clockwise from the top
+        CarCatalog.Surah su = CarCatalog.surah(ctx, surah);
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setStyle(Paint.Style.FILL); t.setColor(ring.full() ? 0xFF15242B : PALE); t.setTextAlign(Paint.Align.CENTER); t.setTypeface(face(ctx));
+        String text = su.ar.isEmpty() ? su.en : su.ar;
+        t.setTextSize(s * 0.3f);
+        float w = t.measureText(text), max = s * 0.56f;   // inside the ring
+        if (w > max) t.setTextSize(t.getTextSize() * max / w);
+        cv.drawText(text, cx, cy + t.getTextSize() * 0.3f, t);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        bm.compress(Bitmap.CompressFormat.PNG, 90, bo);
+        byte[] out = bo.toByteArray();
+        lists.put(surah, new Object[]{ring.done, out});
         return out;
     }
 

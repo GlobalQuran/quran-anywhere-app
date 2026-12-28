@@ -32,17 +32,18 @@ import javax.crypto.spec.GCMParameterSpec;
 /**
  * Keeps the signed-in person's place in step while the native player is in charge (home screen widgets, car screen), when the reader's
  * own sync may not be running at all. It uses the app's device token (saved by `native.js` with the secure storage plugin) and the same
- * endpoint as the reader, and only ever sends or fetches the place. Signed out, or offline: it does nothing and the place stays here.
+ * endpoint as the reader. It also carries the progress record for GqProgressStore. Signed out, or offline: it does nothing and everything stays here.
  */
 public final class PlaceSync {
     private PlaceSync() { }
 
     private static final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
     // touched only on the worker thread
-    private static String access;
+    private static String access, accessFor, accessUser;   // accessFor: the device token it was made from; when somebody else signs in that one changes
     private static long accessUntil;
     private static GqShared.Place pending;
     private static ScheduledFuture<?> sender;
+    private static ScheduledFuture<?> progressTimer;
 
     public interface Answer { void place(GqShared.Place place); }
 
@@ -107,12 +108,35 @@ public final class PlaceSync {
         // the stored token is asked every time, so signing out in the app stops this at once
         String refresh = refreshToken(c);
         if (refresh == null) { access = null; return null; }
-        if (access != null && accessUntil - System.currentTimeMillis() > 60_000) return access;
+        if (access != null && refresh.equals(accessFor) && accessUntil - System.currentTimeMillis() > 60_000) return access;
         JSONObject j = call(c, "POST", "/api/gq/app/refresh", new JSONObject().put("refresh_token", refresh), null);
         if (j == null || j.optString("token", "").isEmpty()) return null;
         access = j.getString("token");
+        accessFor = refresh;
+        accessUser = j.optJSONObject("user") == null ? "" : j.optJSONObject("user").optString("user_id", "");
         accessUntil = System.currentTimeMillis() + j.optLong("expires_in", 600) * 1000;
         return access;
+    }
+
+    // ---------- progress through the surahs (GqProgressStore), all on the worker thread ----------
+    static void onWorker(Runnable work) { worker.execute(() -> { try { work.run(); } catch (RuntimeException e) { android.util.Log.w("gq", "progress: " + e); } }); }
+    /** Runs `work` some seconds from now, counted from the last call (0 = at once). */
+    static void progressIn(int seconds, Runnable work) {
+        worker.execute(() -> {
+            if (progressTimer != null) progressTimer.cancel(false);
+            progressTimer = worker.schedule(() -> onWorker(work), seconds, TimeUnit.SECONDS);
+        });
+    }
+    /** The person this device is signed in as; null when signed out or unreachable. */
+    static String user(Context c) {
+        try { return token(c) == null || accessUser.isEmpty() ? null : accessUser; } catch (Exception e) { return null; }
+    }
+    /** This person's record in the account, after adding `send` to it (null: only asks). Null when it did not work, or when somebody else has signed in meanwhile. */
+    static JSONObject progress(Context c, String user, JSONObject send) {
+        try {
+            String t = token(c);
+            return t == null || !user.equals(accessUser) ? null : call(c, send == null ? "GET" : "PUT", "/api/gq/progress", send, t);
+        } catch (Exception e) { return null; }
     }
 
     /** A local login service may be named for testing (this machine, or the emulator's name for it); otherwise the real one. */

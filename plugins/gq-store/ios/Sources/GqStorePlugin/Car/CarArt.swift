@@ -72,23 +72,41 @@ enum CarArt {
         return img
     }
 
-    /// A list thumbnail or grid picture: a small round-cornered square with the calligraphic name.
-    static func thumb(surah n: Int, side: CGFloat = 120) -> UIImage {
-        let key = "t-\(n)-\(Int(side))"
-        lock.lock(); if let c = cache[key] { lock.unlock(); return c }; lock.unlock()
+    /// A list thumbnail or grid picture: a small round-cornered square with the calligraphic name in a thin circle. The circle fills with the
+    /// person's progress (a gold disc with a dark name when the surah is finished); not started looks as it did before there was progress.
+    static func thumb(surah n: Int, side: CGFloat = 120, ring: GqRing? = nil) -> UIImage {
+        let ring = ring?.shown == true ? ring : nil
+        let key = "t-\(n)-\(Int(side))", state = ring.map { "\($0.done)" } ?? ""   // one picture kept per surah and size: the one for `state`
+        lock.lock(); if let c = thumbs[key], c.state == state { lock.unlock(); return c.image }; lock.unlock()
         let size = CGSize(width: side, height: side)
         let img = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { r in
             let ctx = r.cgContext
             UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: side * 0.2).addClip()
             background(ctx, size)
-            ctx.setStrokeColor(gold.withAlphaComponent(0.35).cgColor); ctx.setLineWidth(max(1, side / 60))
-            let inset = side * 0.12
-            ctx.strokeEllipse(in: CGRect(x: inset, y: inset, width: side - inset * 2, height: side - inset * 2))
-            drawName(n, in: CGRect(x: 0, y: 0, width: side, height: side), size: side * 0.3, color: goldPale)
+            let inset = side * 0.12, circle = CGRect(x: inset, y: inset, width: side - inset * 2, height: side - inset * 2)
+            guard let ring else {
+                ctx.setStrokeColor(gold.withAlphaComponent(0.35).cgColor); ctx.setLineWidth(max(1, side / 60))
+                ctx.strokeEllipse(in: circle)
+                drawName(n, in: CGRect(x: 0, y: 0, width: side, height: side), size: side * 0.3, color: goldPale)
+                return
+            }
+            ctx.setLineWidth(side * 0.05); ctx.setLineCap(.round)
+            ctx.setStrokeColor(gold.withAlphaComponent(ring.full ? 1 : 0.28).cgColor)
+            ctx.strokeEllipse(in: circle)
+            if ring.full {
+                ctx.setFillColor(gold.cgColor); ctx.fillEllipse(in: circle.insetBy(dx: side * 0.05, dy: side * 0.05))
+            } else if ring.done > 0 {   // clockwise from the top
+                ctx.setStrokeColor(gold.cgColor)
+                ctx.addArc(center: CGPoint(x: side / 2, y: side / 2), radius: side * 0.38, startAngle: -.pi / 2, endAngle: -.pi / 2 + .pi * 2 * ring.part, clockwise: false)
+                ctx.strokePath()
+            }
+            // a wide name stays inside the ring
+            drawName(n, in: CGRect(x: side * 0.14, y: 0, width: side * 0.72, height: side), size: side * 0.3, color: ring.full ? UIColor(red: 0.082, green: 0.141, blue: 0.169, alpha: 1) : goldPale)
         }
-        lock.lock(); cache[key] = img; lock.unlock()
+        lock.lock(); thumbs[key] = (state, img); lock.unlock()
         return img
     }
+    private static var thumbs: [String: (state: String, image: UIImage)] = [:]
 
     /// The gold "Continue" picture for the quick-pick grid: a play triangle on the gold gradient.
     static func playTile(side: CGFloat = 120) -> UIImage {
